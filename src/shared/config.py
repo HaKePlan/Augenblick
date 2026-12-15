@@ -1,0 +1,91 @@
+"""
+Central configuration for the blink-detection pipeline.
+
+All paths and settings live here so the rest of the code never hardcodes them.
+Each config class is a frozen Pydantic BaseSettings model:
+  - fields are validated at construction time,
+  - fields can be overridden via environment variables (prefix ``BLINK_``),
+  - instances are immutable; use ``model_copy(update={...})`` for variants.
+
+The research videos and the BORIS export live outside the repository (on the
+Mac, an external drive or a home server), so their locations come from
+environment variables, e.g.:
+
+  BLINK_VIDEO_DIR=/Volumes/apes/videos \
+  BLINK_ANNOTATION_FILE=/Volumes/apes/boris_export.xlsx \
+  python -m src.data.inspect
+"""
+
+import os
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# ── Paths inside the repository ───────────────────────────────────────────────
+
+
+def _find_repo_root() -> Path:
+    """
+    Resolve the repository root explicitly.
+
+    This module lives at <root>/src/shared/config.py, so the root is two
+    parents up. It is anchored on a marker file (pytest.ini) rather than
+    assumed, because every output path hangs off it: a silently wrong root
+    would write datasets and checkpoints into the wrong tree. BLINK_ROOT
+    overrides it for unusual layouts (e.g. a copy on a server).
+    """
+    env_root = os.environ.get("BLINK_ROOT")
+    if env_root:
+        return Path(env_root).resolve()
+
+    root = Path(__file__).resolve().parents[2]
+    if not (root / "pytest.ini").exists():
+        raise RuntimeError(
+            f"Could not locate the repo root (looked at {root}, which has no "
+            "pytest.ini). Set BLINK_ROOT to the repository root."
+        )
+    return root
+
+
+ROOT = _find_repo_root()
+DATA_DIR = ROOT / "data"                 # derived data (frames, crops); gitignored
+MODEL_DIR = ROOT / "outputs" / "models"  # checkpoints; gitignored
+RUN_DIR = ROOT / "outputs" / "runs"      # per-run metrics and plots; gitignored
+EXPERIMENT_LOG = ROOT / "experiments" / "log.csv"  # one row per run; in git
+
+
+# ── External data locations ───────────────────────────────────────────────────
+
+
+class SourceConfig(BaseSettings):
+    """
+    Where the raw research data lives (outside the repo).
+
+    Override via BLINK_* environment variables:
+      BLINK_VIDEO_DIR, BLINK_ANNOTATION_FILE
+    """
+
+    model_config = SettingsConfigDict(env_prefix="BLINK_", frozen=True)
+
+    video_dir: Path | None = None
+    annotation_file: Path | None = None
+
+
+# ── Label conventions ─────────────────────────────────────────────────────────
+
+
+class LabelConfig(BaseSettings):
+    """
+    BORIS behaviour codes and frame-rate assumptions.
+
+    The codes come from the researchers' ethogram (see
+    docs/context/annotation-format.md). Verify them against the real export.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="BLINK_LABEL_", frozen=True)
+
+    blink_code: str = "0.1"         # POINT event: the target
+    eyes_closed_code: str = "0.2"   # STATE event: helper for "closed" frames
+    eye_behavior_name: str = "Eyes"
+    expected_fps: float = Field(default=30.0, gt=0)

@@ -1,0 +1,1 @@
+run_id,timestamp,git_commit,architecture,pretrained,frozen_backbone,img_size,epochs,lr,batch_size,seed,train_videos,val_videos,test_videos,n_train_images,val_accuracy,val_precision_closed,val_recall_closed,test_accuracy,test_precision_closed,test_recall_closed,notes

@@ -1,0 +1,27 @@
+# Great-ape blink detection: Python dependencies (Python 3.14, venv in .venv/)
+# Install: python3.14 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+# Core ML
+torch>=2.15
+torchvision>=0.29
+timm>=1.0
+numpy>=2.0
+scikit-learn>=1.5
+
+# Video / images
+opencv-python>=4.10
+
+# Annotations (BORIS Excel export)
+pandas>=2.2
+openpyxl>=3.1
+
+# Type safety (mandatory, see CLAUDE.md)
+pydantic>=2.9
+pydantic-settings>=2.5
+
+# Plots and utilities
+matplotlib>=3.9
+tqdm>=4.66
+
+# Testing
+pytest>=8.0
