@@ -5,7 +5,7 @@
 File: `Blinks_Gorillas_DataExport_Behaviour_ALL.xlsx` (location: ask the student).
 One sheet per gorilla: `Adira_DataExport_Behaviour`, `Joas_…`, `Makala_…`, `Mobali_…`, `Qaziba_…`, `Tonge_…`.
 
-Columns, from a screenshot of the Adira sheet (`boris-export-screenshot.jpg` in this folder) (Spanish Excel UI, decimal comma). Headers are partly truncated in the screenshot; verify the exact names when loading:
+Columns (F/G confirmed from the screenshot: numeric cells, right-aligned; `NA` is text), from a screenshot of the Adira sheet (`boris-export-screenshot.jpg` in this folder) (Spanish Excel UI, decimal comma). Headers are partly truncated in the screenshot; verify the exact names when loading:
 
 | Col | Header (approx.) | Example | Meaning |
 |---|---|---|---|
@@ -14,8 +14,8 @@ Columns, from a screenshot of the Adira sheet (`boris-export-screenshot.jpg` in 
 | C | Total duration | `484,032` | video length in s |
 | D | Media duration | `484` | |
 | E | Subject | `Adira` | individual |
-| F | Behavior (code) | `0,1` / `0,2` / `4,5` … | **0,1 = blink, 0,2 = eyes closed**; 4,x / 4,9 = other behaviours |
-| G | Behavior | `Eyes`, `Solitary Positive Behav…` | keep only `Eyes` |
+| F | Behavior (BORIS: `Behavior`) | `0,1` / `0,2` / `4,5` … | **0,1 = blink, 0,2 = eyes closed**; 4,x / 4,9 = other behaviours |
+| G | Behavioral category | `Eyes`, `Solitary Positive Behav…` | keep only `Eyes` |
 | H | Modifiers | | |
 | I | Behavior type | `POINT` / `STATE` | blink = POINT, closed = STATE |
 | J | Start (s) | `9,667` | absolute seconds from video start |

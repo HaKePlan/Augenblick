@@ -81,11 +81,28 @@ class LabelConfig(BaseSettings):
 
     The codes come from the researchers' ethogram (see
     docs/context/annotation-format.md). Verify them against the real export.
+    Codes are compared after normalisation ("0,1", 0.1 and "0.1" are equal).
     """
 
     model_config = SettingsConfigDict(env_prefix="BLINK_LABEL_", frozen=True)
 
     blink_code: str = "0.1"         # POINT event: the target
     eyes_closed_code: str = "0.2"   # STATE event: helper for "closed" frames
-    eye_behavior_name: str = "Eyes"
     expected_fps: float = Field(default=30.0, gt=0)
+
+
+# ── Event-level evaluation ────────────────────────────────────────────────────
+
+
+class EvalConfig(BaseSettings):
+    """
+    Settings for comparing detected with annotated blinks.
+
+    tolerance_s: a detection counts as correct if it lies within ± this many
+    seconds of an annotated blink. 0.1 s (= 3 frames at 30 fps) is a
+    placeholder until the researchers say what they need.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="BLINK_EVAL_", frozen=True)
+
+    tolerance_s: float = Field(default=0.1, gt=0)

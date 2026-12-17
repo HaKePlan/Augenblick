@@ -1,3 +1,6 @@
-"""Frame-level metrics, frames -> blink events, event-level comparison with BORIS. Depends on: shared, data, model."""
+"""Frame-level metrics, frames -> blink events, event-level comparison with BORIS.
+Depends on: shared, data, model."""
 
-__all__: list[str] = []
+from src.evaluation.events import evaluate_events, match_times, timing_stats
+
+__all__ = ["evaluate_events", "match_times", "timing_stats"]

@@ -7,20 +7,28 @@ All models are frozen (immutable).
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 NonNegativeSeconds = Annotated[float, Field(ge=0)]
-FrameIndex = Annotated[int, Field(ge=0)]
+NonNegativeInt = Annotated[int, Field(ge=0)]
 
 Species = Literal["orangutan", "chimpanzee"]
 EyeState = Literal["open", "closed"]
 EventType = Literal["blink", "eyes_closed"]
 
 
-class EyeEvent(BaseModel):
-    """One annotated (or detected) eye event in one video, in seconds."""
-
+class _Frozen(BaseModel):
     model_config = ConfigDict(frozen=True)
+
+
+# ── Annotations ───────────────────────────────────────────────────────────────
+
+
+class EyeEvent(_Frozen):
+    """One annotated (or detected) eye event in one video, in seconds.
+
+    A blink is a point in time (start_s == stop_s); eyes_closed is an interval.
+    """
 
     video_id: str = Field(min_length=1)  # = BORIS "Observation id"
     subject: str = Field(min_length=1)
@@ -33,3 +41,105 @@ class EyeEvent(BaseModel):
         if self.stop_s < self.start_s:
             raise ValueError(f"stop_s ({self.stop_s}) < start_s ({self.start_s})")
         return self
+
+
+class VideoInfo(_Frozen):
+    """Per-video metadata found in the BORIS export."""
+
+    video_id: str = Field(min_length=1)
+    subject: str = Field(min_length=1)
+    sheet: str
+    media_duration_s: NonNegativeSeconds | None = None
+
+
+class LoadIssue(_Frozen):
+    """A row that was skipped or looks suspicious, with its location in the file."""
+
+    sheet: str
+    row: int  # 1-based Excel row number (header = row 1)
+    message: str
+
+
+class BorisAnnotations(_Frozen):
+    """Eye events loaded from a BORIS export, plus everything worth checking."""
+
+    source: str
+    events: tuple[EyeEvent, ...]
+    videos: tuple[VideoInfo, ...]
+    issues: tuple[LoadIssue, ...]
+
+
+# ── Event-level evaluation ────────────────────────────────────────────────────
+
+
+class MatchedPair(_Frozen):
+    """An annotated event matched to a detected event within the tolerance."""
+
+    annotated_s: NonNegativeSeconds
+    detected_s: NonNegativeSeconds
+
+    @computed_field
+    @property
+    def error_s(self) -> float:
+        """Signed timing error: positive = detection later than the annotation."""
+        return self.detected_s - self.annotated_s
+
+
+class DetectionCounts(_Frozen):
+    """True/false positives and false negatives, with derived rates.
+
+    Rates are None when undefined (division by zero), never a fake 0 or 1.
+    """
+
+    tp: NonNegativeInt
+    fp: NonNegativeInt
+    fn: NonNegativeInt
+
+    @computed_field
+    @property
+    def precision(self) -> float | None:
+        denominator = self.tp + self.fp
+        return self.tp / denominator if denominator else None
+
+    @computed_field
+    @property
+    def recall(self) -> float | None:
+        denominator = self.tp + self.fn
+        return self.tp / denominator if denominator else None
+
+    @computed_field
+    @property
+    def f1(self) -> float | None:
+        p, r = self.precision, self.recall
+        if p is None or r is None or p + r == 0:
+            return None
+        return 2 * p * r / (p + r)
+
+
+class TimingStats(_Frozen):
+    """Timing errors of matched events, in seconds (signed: detected − annotated)."""
+
+    n: NonNegativeInt
+    mean_s: float | None
+    median_s: float | None
+    mean_abs_s: float | None
+
+
+class VideoEventResult(_Frozen):
+    """Event-level comparison for one video."""
+
+    video_id: str
+    n_annotated: NonNegativeInt
+    n_detected: NonNegativeInt
+    counts: DetectionCounts
+    matches: tuple[MatchedPair, ...]
+
+
+class EventEvaluation(_Frozen):
+    """Event-level comparison over several videos (counts summed over videos)."""
+
+    event_type: EventType
+    tolerance_s: Annotated[float, Field(gt=0)]
+    per_video: tuple[VideoEventResult, ...]
+    total: DetectionCounts
+    timing: TimingStats

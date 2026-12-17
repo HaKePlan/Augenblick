@@ -6,10 +6,24 @@ from src.shared.config import (
     MODEL_DIR,
     ROOT,
     RUN_DIR,
+    EvalConfig,
     LabelConfig,
     SourceConfig,
 )
-from src.shared.schemas import EventType, EyeEvent, EyeState, Species
+from src.shared.schemas import (
+    BorisAnnotations,
+    DetectionCounts,
+    EventEvaluation,
+    EventType,
+    EyeEvent,
+    EyeState,
+    LoadIssue,
+    MatchedPair,
+    Species,
+    TimingStats,
+    VideoEventResult,
+    VideoInfo,
+)
 
 __all__ = [
     "DATA_DIR",
@@ -17,10 +31,19 @@ __all__ = [
     "MODEL_DIR",
     "ROOT",
     "RUN_DIR",
+    "BorisAnnotations",
+    "DetectionCounts",
+    "EvalConfig",
+    "EventEvaluation",
     "EventType",
     "EyeEvent",
     "EyeState",
     "LabelConfig",
+    "LoadIssue",
+    "MatchedPair",
     "SourceConfig",
     "Species",
+    "TimingStats",
+    "VideoEventResult",
+    "VideoInfo",
 ]

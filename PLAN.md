@@ -10,8 +10,8 @@ Legend: ☐ open · ◐ in progress · ☑ done · ⏸ waiting on someone else
 - ☑ Repo skeleton, `.gitignore`, venv, LaTeX report skeleton
 - ☐ GitHub repo (private recommended: course material and research context)
 - ☐ Install `ffmpeg`/`ffprobe` (`brew install ffmpeg`)
-- ☐ BORIS loader against the documented format (adjust when the real file arrives)
-- ☐ Event evaluation (detected vs. annotated blinks, ±N frames tolerance; recall, precision, timing error), tested with synthetic data
+- ☑ BORIS loader against the documented format (`src/data/boris.py`; summary: `python -m src.data.boris_summary <xlsx>`). Adjust when the real file arrives
+- ☑ Event evaluation (`src/evaluation/events.py`): one-to-one matching within ± tolerance (default 0.1 s, placeholder), recall, precision, F1, signed timing error; tested with synthetic data
 - ☐ Search for existing pretrained primate/chimpanzee/orangutan face detectors (could solve the crop step)
 - ⏸ Researchers' answer: acceptable timing tolerance and error rates, cost of missed vs. false blinks
 
