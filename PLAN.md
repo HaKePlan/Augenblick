@@ -10,7 +10,7 @@ Legend: ☐ open · ◐ in progress · ☑ done · ⏸ waiting on someone else
 - ☑ Repo skeleton, `.gitignore`, venv, LaTeX report skeleton
 - ☐ GitHub repo (private recommended: course material and research context)
 - ☐ Install `ffmpeg`/`ffprobe` (`brew install ffmpeg`)
-- ☑ BORIS loader against the documented format (`src/data/boris.py`; summary: `python -m src.data.boris_summary <xlsx>`). Adjust when the real file arrives
+- ☑ BORIS loader against the documented format (`src/data/boris.py`; summary: `annotation_summary()`). Adjust when the real file arrives
 - ☑ Event evaluation (`src/evaluation/events.py`): one-to-one matching within ± tolerance (default 0.1 s, placeholder), recall, precision, F1, signed timing error; tested with synthetic data
 - ☐ Search for existing pretrained primate/chimpanzee/orangutan face detectors (could solve the crop step)
 - ⏸ Researchers' answer: acceptable timing tolerance and error rates, cost of missed vs. false blinks
@@ -22,12 +22,12 @@ First findings (17.12., see `docs/context/annotation-format.md`): 25 fps, 1080p;
 - ☑ Code fixed to the real ethogram (`0.2` = `not_visible`, `0.3` = `eyes_closed`, 25 fps) and video ↔ observation matching via the `.boris` file (`src/data/boris_project.py`)
 - ⏸ Ask researchers: annotations for the `Bagus_…`/`MajaNew_…` videos? The videos for the other 428 observations? Species of Bagus and Maja?
 
-- ☐ Decide where videos live (Mac / home server); set `BLINK_VIDEO_DIR`, `BLINK_ANNOTATION_FILE`
+- ☑ Data lives in `data/raw/videos/` and `data/raw/annotations/` (gitignored); a notebook can point elsewhere explicitly
 - ☐ `ffprobe` every video: fps (expect 30, check for variable frame rate), resolution, duration, codec
 - ☐ Load BORIS export; match `Observation id` ↔ video file names; report mismatches
 - ☐ Statistics: blinks per video and species, eyes-closed durations, gaps between blinks
 - ☐ Look at labelled blink frames: is the marked frame really closed? Systematic key-press delay (offset)? Bursts of many "blinks" within < 1 s?
-- ☑ **Test split fixed** (`python -m src.data.split`, writes `data/splits.json`): by recording session (animal + date, 67 sessions), per animal balanced on blinks. Result: train 42 sessions / 368 blinks, val 15 / 107, test 10 / 98; every animal in every split. None of the 4 sample videos is in test. Re-running may only add; changes need `--force`
+- ☑ **Test split fixed** (`make_split()` in `01_data.ipynb`, writes `data/splits.json`): by recording session (animal + date, 67 sessions), per animal balanced on blinks. Result: train 42 sessions / 368 blinks, val 15 / 107, test 10 / 98; every animal in every split. None of the 4 sample videos is in test. Re-running may only add; changes need `force=True`
 - ☐ Extra experiment later: hold out one whole animal
 
 ## Stage 2 – Image dataset
@@ -40,7 +40,7 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 - Environment: works on Python 3.12 with `mmcv-lite<2.2`, `mmdet`/`mmpose` without deps, `setuptools<81`; not on 3.14 (`xtcocotools` won't build). Now the project venv (`./setup_env.sh`).
 
 
-- ☑ Frame extraction + crops (`python -m src.data.extract`): frame list (`src/data/frames.py`: closed = blink ±1, transition = ±2/±3 for inspection only, open ≥ 0.5 s from blinks, not_visible from `0.2` periods; ≈ 9,100 frames planned for the full export) → PrimateFace → eye crop (384×128, both eyes) + face crop (256²) per frame, resumable per video. Sample run: 96 frames from 4 videos in 18 s; face found on all open/closed/transition frames, on 12 of 22 not-visible frames
+- ☑ Frame extraction + crops (`run_extraction()` in `01_data.ipynb`): frame list (`src/data/frames.py`: closed = blink ±1, transition = ±2/±3 for inspection only, open ≥ 0.5 s from blinks, not_visible from `0.2` periods; ≈ 9,100 frames planned for the full export) → PrimateFace → eye crop (384×128, both eyes) + face crop (256²) per frame, resumable per video. Sample run: 96 frames from 4 videos in 18 s; face found on all open/closed/transition frames, on 12 of 22 not-visible frames
 - ⏸ Some `not_visible` frames show a normal face with open eyes (e.g. Lazima_TestMobali10 f43). Ask researchers what exactly `0.2` means (head turned? gaze away from screen? eyes not judgeable?)
 - ◐ Face/eye crop: PrimateFace chosen (test above); eye region = eye landmarks + margin. Still to build into the pipeline
 - ☐ Show why HSV object extraction fails on this data (one figure, for the report)
@@ -49,7 +49,7 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 
 ## Stage 3 – Frame classifier (graded core)
 
-- ◐ Training code ready (`python -m src.model.train`, `src/model/`): timm backbone with ImageNet weights + new 3-class head (open / closed / not_visible), eye or face crops, augmentation (flip, small affine, brightness/contrast), inverse-frequency class weights, best epoch by **val macro-F1**, run outputs in `outputs/` + one row in `experiments/log.csv`. Smoke test on the 4 sample videos runs on `mps` (numbers meaningless with 19 training images)
+- ◐ Training code ready (`train()` in `02_training.ipynb`, `src/model/`): timm backbone with ImageNet weights + new 3-class head (open / closed / not_visible), eye or face crops, augmentation (flip, small affine, brightness/contrast), inverse-frequency class weights, best epoch by **val macro-F1**, run outputs in `outputs/` + one row in `experiments/log.csv`. Smoke test on the 4 sample videos runs on `mps` (numbers meaningless with 19 training images)
 - ☐ Baseline: one small pretrained network fine-tuned on the full data (`mobilenetv3_small_100`, eye crops)
 - ☐ Architecture comparison, one change at a time, ≥ 3 topologies, e.g.:
   - small: MobileNetV3-Small

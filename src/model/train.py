@@ -1,8 +1,8 @@
 """
 Pipeline step 4: fine-tune a pretrained CNN on the crops (open / closed / not_visible).
 
-    python -m src.model.train [--arch resnet18] [--crop-kind faces] [--epochs 20] ...
-    (or BLINK_TRAIN_* environment variables, see TrainConfig)
+Notebook usage:
+    summary = train(TrainConfig(arch="resnet18", lr=3e-4, epochs=15, seed=0))
 
 - Model: any timm architecture with ImageNet weights; the classifier head is
   replaced by a 3-class head. --freeze-backbone trains only that head.
@@ -18,7 +18,6 @@ Outputs per run (run_id = <timestamp>_<arch>_<crop_kind>):
     experiments/log.csv                   one appended row
 """
 
-import argparse
 import csv
 import random
 import subprocess
@@ -115,6 +114,16 @@ def _closed(m: FrameMetrics, field: str) -> float | None:
     return getattr(m.per_class["closed"], field)
 
 
+def new_run_id(config: TrainConfig, *dirs: Path) -> str:
+    """<timestamp>_<arch>_<crop_kind>, with a counter if that already exists (runs < 1 s apart)."""
+    base = f"{datetime.now():%Y%m%d-%H%M%S}_{config.arch}_{config.crop_kind}"
+    run_id, n = base, 1
+    while any((d / run_id).exists() for d in dirs):
+        n += 1
+        run_id = f"{base}_{n}"
+    return run_id
+
+
 # ── Training ──────────────────────────────────────────────────────────────────
 
 
@@ -144,7 +153,7 @@ def train(config: TrainConfig, crops_dir: Path = CROPS_DIR, model_dir: Path = MO
     optimizer = torch.optim.AdamW(params, lr=config.lr, weight_decay=config.weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=config.epochs)
 
-    run_id = f"{datetime.now():%Y%m%d-%H%M%S}_{config.arch}_{config.crop_kind}"
+    run_id = new_run_id(config, model_dir, run_dir)
     out_model = model_dir / run_id
     out_run = run_dir / run_id
     out_model.mkdir(parents=True, exist_ok=True)
@@ -201,7 +210,7 @@ def train(config: TrainConfig, crops_dir: Path = CROPS_DIR, model_dir: Path = MO
     )
     (out_run / "summary.json").write_text(summary.model_dump_json(indent=2))
     with open(out_run / "history.csv", "w", newline="") as fh:
-        writer = csv.DictWriter(fh, list(EpochResult.model_fields))
+        writer = csv.DictWriter(fh, list(EpochResult.model_fields), lineterminator="\n")
         writer.writeheader()
         writer.writerows(h.model_dump() for h in history)
     append_log(summary, log_path)
@@ -230,37 +239,7 @@ def append_log(summary: RunSummary, log_path: Path) -> None:
     if not new and log_path.read_text().splitlines()[0].split(",") != LOG_COLUMNS:
         raise RuntimeError(f"{log_path} has a different header; refusing to mix formats")
     with open(log_path, "a", newline="") as fh:
-        writer = csv.DictWriter(fh, LOG_COLUMNS)
+        writer = csv.DictWriter(fh, LOG_COLUMNS, lineterminator="\n")
         if new:
             writer.writeheader()
         writer.writerow(row)
-
-
-# ── CLI ───────────────────────────────────────────────────────────────────────
-
-
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Fine-tune a pretrained CNN on the crops.")
-    parser.add_argument("--arch")
-    parser.add_argument("--crop-kind", choices=["eyes", "faces"])
-    parser.add_argument("--epochs", type=int)
-    parser.add_argument("--batch-size", type=int)
-    parser.add_argument("--lr", type=float)
-    parser.add_argument("--seed", type=int)
-    parser.add_argument("--device")
-    parser.add_argument("--freeze-backbone", action="store_true", default=None)
-    parser.add_argument("--no-pretrained", dest="pretrained", action="store_false", default=None)
-    parser.add_argument("--notes")
-    args = vars(parser.parse_args(argv))
-    overrides = {k: v for k, v in args.items() if v is not None}
-    config = TrainConfig(**overrides)
-    print(config)
-    summary = train(config)
-    v = summary.val_metrics
-    print(f"\nrun {summary.run_id}: best epoch {summary.best_epoch}, "
-          f"val macro-F1 {v.macro_f1:.3f}, closed P/R "
-          f"{_closed(v, 'precision')}/{_closed(v, 'recall')}")
-
-
-if __name__ == "__main__":
-    main()

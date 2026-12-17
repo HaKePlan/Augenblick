@@ -110,3 +110,34 @@ def test_manifest_protection(tmp_path):
     with pytest.raises(RuntimeError):
         write_manifest(changed, path)
     assert write_manifest(changed, path, force=True) == "written"
+
+
+# ── whole step ────────────────────────────────────────────────────────────────
+
+
+def test_run_extraction_end_to_end_and_resume(video, tmp_path):
+    from src.data import crop_summary, run_extraction
+    from src.shared import BorisAnnotations, EyeEvent, SplitAssignment, SplitTable, VideoInfo
+
+    annotations = BorisAnnotations(
+        source="test",
+        videos=(VideoInfo(video_id="V1", subject="A", sheet="s", media_duration_s=4.0, fps=25.0),),
+        events=(EyeEvent(video_id="V1", subject="A", event_type="blink", start_s=2.0, stop_s=2.0),),
+        issues=(),
+    )
+    table = SplitTable(salt="x", val_fraction=0.15, test_fraction=0.15,
+                       assignments=(SplitAssignment(video_id="V1", subject="A", session="A_d", split="train"),))
+    kwargs = dict(crops_dir=tmp_path / "crops", manifest_path=tmp_path / "manifest.json", analyzer=FakeAnalyzer())
+
+    records = run_extraction(annotations, {"V1": video}, table, **kwargs)
+    labels = {r.label for r in records}
+    assert {"closed", "transition", "open"} <= labels
+    assert all(r.split == "train" for r in records)
+    assert "closed 3/0/0" in crop_summary(records)
+
+    class Exploding:
+        def __call__(self, image):
+            raise AssertionError("must not run: video is already done")
+
+    again = run_extraction(annotations, {"V1": video}, table, **{**kwargs, "analyzer": Exploding()})
+    assert again == records

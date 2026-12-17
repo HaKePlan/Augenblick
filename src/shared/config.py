@@ -1,27 +1,17 @@
 """
-Central configuration for the blink-detection pipeline.
+Central configuration for the blink-detection pipeline: paths and settings.
 
-All paths and settings live here so the rest of the code never hardcodes them.
-Each config class is a frozen Pydantic BaseSettings model:
-  - fields are validated at construction time,
-  - fields can be overridden via environment variables (prefix ``BLINK_``),
-  - instances are immutable; use ``model_copy(update={...})`` for variants.
-
-The research videos and the BORIS export live outside the repository (on the
-Mac, an external drive or a home server), so their locations come from
-environment variables, e.g.:
-
-  BLINK_VIDEO_DIR=/Volumes/apes/videos \
-  BLINK_ANNOTATION_FILE=/Volumes/apes/boris_export.xlsx \
-  python -m src.data.inspect
+Settings are frozen Pydantic models. They are created **explicitly in the
+notebooks** (e.g. ``TrainConfig(arch="resnet18", lr=3e-4, ...)``) so every
+value a result depends on is visible there; nothing is read from environment
+variables. The defaults below are documented starting points, not tuned
+values. Instances are immutable; use ``model_copy(update={...})`` for variants.
 """
 
-import os
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # ── Paths inside the repository ───────────────────────────────────────────────
 
@@ -32,52 +22,36 @@ def _find_repo_root() -> Path:
 
     This module lives at <root>/src/shared/config.py, so the root is two
     parents up. It is anchored on a marker file (pytest.ini) rather than
-    assumed, because every output path hangs off it: a silently wrong root
-    would write datasets and checkpoints into the wrong tree. BLINK_ROOT
-    overrides it for unusual layouts (e.g. a copy on a server).
+    assumed, because every data and output path hangs off it: a silently
+    wrong root would write datasets and checkpoints into the wrong tree.
     """
-    env_root = os.environ.get("BLINK_ROOT")
-    if env_root:
-        return Path(env_root).resolve()
-
     root = Path(__file__).resolve().parents[2]
     if not (root / "pytest.ini").exists():
-        raise RuntimeError(
-            f"Could not locate the repo root (looked at {root}, which has no "
-            "pytest.ini). Set BLINK_ROOT to the repository root."
-        )
+        raise RuntimeError(f"Could not locate the repo root (looked at {root}, which has no pytest.ini).")
     return root
 
 
 ROOT = _find_repo_root()
-DATA_DIR = ROOT / "data"                 # derived data (frames, crops); gitignored
-MODEL_DIR = ROOT / "outputs" / "models"  # checkpoints; gitignored
-RUN_DIR = ROOT / "outputs" / "runs"      # per-run metrics and plots; gitignored
+DATA_DIR = ROOT / "data"                       # everything below is gitignored
+RAW_DIR = DATA_DIR / "raw"
+VIDEO_DIR = RAW_DIR / "videos"                 # research videos (*.mp4)
+ANNOTATION_DIR = RAW_DIR / "annotations"       # BORIS Excel exports + .boris projects
+SPLITS_FILE = DATA_DIR / "splits.json"
+FRAMES_DIR = DATA_DIR / "frames"               # manifest.json
+CROPS_DIR = DATA_DIR / "crops"                 # eyes/, faces/, records/
+MODEL_DIR = ROOT / "outputs" / "models"        # checkpoints; gitignored
+RUN_DIR = ROOT / "outputs" / "runs"            # per-run metrics and plots; gitignored
 EXPERIMENT_LOG = ROOT / "experiments" / "log.csv"  # one row per run; in git
 
 
-# ── External data locations ───────────────────────────────────────────────────
-
-
-class SourceConfig(BaseSettings):
-    """
-    Where the raw research data lives (outside the repo).
-
-    Override via BLINK_* environment variables:
-      BLINK_VIDEO_DIR, BLINK_ANNOTATION_FILE, BLINK_BORIS_PROJECT
-    """
-
-    model_config = SettingsConfigDict(env_prefix="BLINK_", frozen=True)
-
-    video_dir: Path | None = None
-    annotation_file: Path | None = None   # BORIS Excel export
-    boris_project: Path | None = None     # BORIS project (.boris, JSON)
+class _Settings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
 
 # ── Label conventions ─────────────────────────────────────────────────────────
 
 
-class LabelConfig(BaseSettings):
+class LabelConfig(_Settings):
     """
     BORIS behaviour codes and frame-rate assumptions.
 
@@ -86,26 +60,22 @@ class LabelConfig(BaseSettings):
     normalisation ("0,1", 0.1 and "0.1" are equal).
     """
 
-    model_config = SettingsConfigDict(env_prefix="BLINK_LABEL_", frozen=True)
-
     blink_code: str = "0.1"         # POINT: the target
     not_visible_code: str = "0.2"   # STATE: eyes not visible (head turned, occluded)
-    eyes_closed_code: str = "0.3"   # STATE: eyes closed (defined, unused in the chimp sample)
+    eyes_closed_code: str = "0.3"   # STATE: eyes closed (almost never used)
     expected_fps: float = Field(default=25.0, gt=0)  # fallback if the export has no FPS column
 
 
 # ── Train / validation / test split ───────────────────────────────────────────
 
 
-class SplitConfig(BaseSettings):
+class SplitConfig(_Settings):
     """
     Session-level split (see src/data/split.py).
 
     The salt is part of the hash: changing it reshuffles every session, so it
     is only changed deliberately (and the old test set is then burnt).
     """
-
-    model_config = SettingsConfigDict(env_prefix="BLINK_SPLIT_", frozen=True)
 
     val_fraction: float = Field(default=0.15, ge=0, lt=1)
     test_fraction: float = Field(default=0.15, gt=0, lt=1)
@@ -118,13 +88,10 @@ class SplitConfig(BaseSettings):
         return self
 
 
-SPLITS_FILE = DATA_DIR / "splits.json"
-
-
 # ── Frame selection and cropping ──────────────────────────────────────────────
 
 
-class FrameConfig(BaseSettings):
+class FrameConfig(_Settings):
     """
     Which frames become training images (see src/data/frames.py).
 
@@ -133,8 +100,6 @@ class FrameConfig(BaseSettings):
     from −1 to at least +3. So ±1 is safely closed; ±2/±3 are kept as
     "transition" for inspection only.
     """
-
-    model_config = SettingsConfigDict(env_prefix="BLINK_FRAMES_", frozen=True)
 
     closed_offsets: list[int] = [-1, 0, 1]
     transition_offsets: list[int] = [-3, -2, 2, 3]
@@ -148,10 +113,8 @@ class FrameConfig(BaseSettings):
     not_visible_min_spacing: int = Field(default=12, ge=1)
 
 
-class CropConfig(BaseSettings):
+class CropConfig(_Settings):
     """Geometry of the eye and face crops (see src/data/crops.py)."""
-
-    model_config = SettingsConfigDict(env_prefix="BLINK_CROP_", frozen=True)
 
     eye_margin: float = Field(default=0.25, ge=0)   # extra width on each side, as fraction of eye span
     eye_aspect: float = Field(default=3.0, gt=0)    # width / height of the eye crop
@@ -162,15 +125,11 @@ class CropConfig(BaseSettings):
     device: str = "mps"
 
 
-class TrainConfig(BaseSettings):
-    """
-    One training run (src/model/train.py). Change one thing at a time.
+# ── Training ──────────────────────────────────────────────────────────────────
 
-    Override via BLINK_TRAIN_* environment variables or the CLI, e.g.
-      BLINK_TRAIN_ARCH=resnet18 python -m src.model.train
-    """
 
-    model_config = SettingsConfigDict(env_prefix="BLINK_TRAIN_", frozen=True)
+class TrainConfig(_Settings):
+    """One training run (src/model/train.py). Change one thing at a time."""
 
     arch: str = "mobilenetv3_small_100"   # any timm model name
     pretrained: bool = True
@@ -187,14 +146,10 @@ class TrainConfig(BaseSettings):
     notes: str = ""
 
 
-FRAMES_DIR = DATA_DIR / "frames"     # manifest.json
-CROPS_DIR = DATA_DIR / "crops"       # eyes/, faces/, records/
-
-
 # ── Event-level evaluation ────────────────────────────────────────────────────
 
 
-class EvalConfig(BaseSettings):
+class EvalConfig(_Settings):
     """
     Settings for comparing detected with annotated blinks.
 
@@ -202,7 +157,5 @@ class EvalConfig(BaseSettings):
     seconds of an annotated blink. 0.1 s (= 2.5 frames at 25 fps) is a
     placeholder until the researchers say what they need.
     """
-
-    model_config = SettingsConfigDict(env_prefix="BLINK_EVAL_", frozen=True)
 
     tolerance_s: float = Field(default=0.1, gt=0)

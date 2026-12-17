@@ -1,12 +1,12 @@
 """
 Pipeline steps 2–3: frame list → face detection → eye and face crops.
 
-    python -m src.data.extract [EXPORT.xlsx] [--project X.boris] [--videos DIR]
-                               [--limit N] [--force-manifest]
+Notebook usage: ``records = run_extraction(annotations, video_paths, split_table)``,
+then ``print(crop_summary(records))``.
 
 1. Builds the frame list (src/data/frames.py) for every video that has a
    split assignment and a file on disk, and writes data/frames/manifest.json.
-   An existing manifest that differs is only replaced with --force-manifest.
+   An existing manifest that differs is only replaced with force_manifest=True.
 2. For each video, reads the needed frames *sequentially* (seeking in H.264
    can land a frame off, which is the difference between closed and
    half-open), runs the face analyzer, and saves
@@ -20,8 +20,6 @@ The face analyzer is injected (FaceAnalyzer protocol), so everything except
 the PrimateFace wrapper can be tested without the model.
 """
 
-import argparse
-import sys
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
@@ -30,22 +28,20 @@ from typing import Protocol
 import cv2
 import numpy as np
 
-from src.data.boris import load_boris_export
-from src.data.boris_project import find_videos, load_media_map, match_videos
 from src.data.crops import EYE_LANDMARKS, cut, eye_box, face_box
 from src.data.frames import build_manifest
-from src.data.split import load_split
 from src.shared import (
     CROPS_DIR,
     FRAMES_DIR,
-    SPLITS_FILE,
     CropConfig,
     CropRecord,
     Detection,
     FrameManifest,
     FrameSample,
+    BorisAnnotations,
+    FrameConfig,
     LabelConfig,
-    SourceConfig,
+    SplitTable,
 )
 
 # ── Face analysis (injected) ──────────────────────────────────────────────────
@@ -207,61 +203,70 @@ def write_manifest(manifest: FrameManifest, path: Path, force: bool = False) -> 
         if not old_keys <= new_keys and not force:
             raise RuntimeError(
                 "frame manifest would change existing samples (settings changed?). "
-                "Use --force-manifest to replace it; affected videos are re-cropped."
+                "Use force_manifest=True to replace it; affected videos are re-cropped."
             )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(manifest.model_dump_json(indent=1))
     return "written"
 
 
-# ── CLI ───────────────────────────────────────────────────────────────────────
+# ── Whole step ────────────────────────────────────────────────────────────────
 
 
-def main(argv: list[str] | None = None) -> None:
-    source = SourceConfig()
-    parser = argparse.ArgumentParser(description="Frame list + face/eye crops.")
-    parser.add_argument("export", nargs="?", type=Path, default=source.annotation_file)
-    parser.add_argument("--project", type=Path, default=source.boris_project)
-    parser.add_argument("--videos", type=Path, default=source.video_dir)
-    parser.add_argument("--limit", type=int, default=None, help="process at most N videos")
-    parser.add_argument("--force-manifest", action="store_true")
-    args = parser.parse_args(argv)
-    if None in (args.export, args.project, args.videos):
-        sys.exit("need export, --project and --videos (or BLINK_* env vars)")
-    if not SPLITS_FILE.exists():
-        sys.exit(f"{SPLITS_FILE} missing: run `python -m src.data.split` first")
+def run_extraction(
+    annotations: BorisAnnotations,
+    video_paths: dict[str, Path],
+    split_table: SplitTable,
+    frame_config: FrameConfig | None = None,
+    crop_config: CropConfig | None = None,
+    label_config: LabelConfig | None = None,
+    crops_dir: Path = CROPS_DIR,
+    manifest_path: Path = FRAMES_DIR / "manifest.json",
+    force_manifest: bool = False,
+    limit: int | None = None,
+    analyzer: FaceAnalyzer | None = None,
+) -> list[CropRecord]:
+    """Frame list + crops for every annotated video on disk; returns all crop records.
 
-    annotations = load_boris_export(args.export)
-    report = match_videos(find_videos(args.videos), load_media_map(args.project))
-    paths = {m.video_id: Path(m.path) for m in report.matched}
-    on_disk = [v for v in annotations.videos if v.video_id in paths]
-    manifest = build_manifest(on_disk, annotations.events, load_split(), LabelConfig().expected_fps)
-    print(f"manifest: {write_manifest(manifest, FRAMES_DIR / 'manifest.json', args.force_manifest)}"
-          f" ({len(manifest.samples)} frames from {len(on_disk)} videos)")
+    video_paths: observation id → video file (e.g. from match_videos()).
+    limit: process at most this many not-yet-done videos (for quick tests).
+    analyzer: defaults to PrimateFace; tests inject a fake.
+    """
+    crop_config = crop_config or CropConfig()
+    label_config = label_config or LabelConfig()
+    on_disk = [v for v in annotations.videos if v.video_id in video_paths]
+    manifest = build_manifest(on_disk, annotations.events, split_table,
+                              label_config.expected_fps, frame_config)
+    status = write_manifest(manifest, manifest_path, force_manifest)
+    print(f"manifest: {status} ({len(manifest.samples)} frames from {len(on_disk)} videos)")
 
     samples_of: dict[str, list[FrameSample]] = {}
     for s in manifest.samples:
         samples_of.setdefault(s.video_id, []).append(s)
-    todo = [v for v in sorted(samples_of) if not is_done(CROPS_DIR, samples_of[v])]
-    if args.limit is not None:
-        todo = todo[: args.limit]
+    todo = [v for v in sorted(samples_of) if not is_done(crops_dir, samples_of[v])]
+    if limit is not None:
+        todo = todo[:limit]
     print(f"videos: {len(samples_of)}, already done: {len(samples_of) - len(todo)}, to do now: {len(todo)}")
 
     fps_expected = {v.video_id: v.fps for v in on_disk}
-    config = CropConfig()
-    analyzer = PrimateFaceAnalyzer(config) if todo else None
+    if todo and analyzer is None:
+        analyzer = PrimateFaceAnalyzer(crop_config)
     for i, video_id in enumerate(todo, 1):
-        fps = video_fps(paths[video_id])
+        path = Path(video_paths[video_id])
+        fps = video_fps(path)
         if fps_expected[video_id] and abs(fps - fps_expected[video_id]) > 0.01:
             print(f"  SKIP {video_id}: file has {fps} fps, annotation says {fps_expected[video_id]}")
             continue
-        records = process_video(paths[video_id], samples_of[video_id], analyzer, CROPS_DIR, config)
-        status = Counter(r.status for r in records)
-        print(f"  [{i}/{len(todo)}] {video_id}: {dict(status)}")
+        records = process_video(path, samples_of[video_id], analyzer, crops_dir, crop_config)
+        print(f"  [{i}/{len(todo)}] {video_id}: {dict(Counter(r.status for r in records))}")
 
-    all_records = [r for v in samples_of for r in load_records(CROPS_DIR, v)]
-    table = Counter((r.split, r.label, r.status) for r in all_records)
-    print("\ncrops (ok / no_face / read_error) per split and label:")
+    return [r for v in samples_of for r in load_records(crops_dir, v)]
+
+
+def crop_summary(records: Iterable[CropRecord]) -> str:
+    """ok / no_face / read_error counts per split and label."""
+    table = Counter((r.split, r.label, r.status) for r in records)
+    lines = ["crops (ok / no_face / read_error) per split and label:"]
     for split in ("train", "val", "test"):
         cells = []
         for label in ("closed", "open", "not_visible", "transition"):
@@ -269,8 +274,5 @@ def main(argv: list[str] | None = None) -> None:
             if ok + nf + err:
                 cells.append(f"{label} {ok}/{nf}/{err}")
         if cells:
-            print(f"  {split:5s}  " + "  ".join(cells))
-
-
-if __name__ == "__main__":
-    main()
+            lines.append(f"  {split:5s}  " + "  ".join(cells))
+    return "\n".join(lines)

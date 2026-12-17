@@ -94,3 +94,13 @@ def test_end_to_end_training_run(crops, tmp_path):
     assert (tmp_path / "runs" / summary.run_id / "summary.json").exists()
     rows = list(csv.DictReader(open(tmp_path / "log.csv")))
     assert len(rows) == 1 and rows[0]["arch"] == "resnet18" and rows[0]["notes"] == "test"
+
+
+def test_run_ids_never_collide(tmp_path):
+    from src.model.train import new_run_id
+
+    config = TrainConfig()
+    first = new_run_id(config, tmp_path)
+    (tmp_path / first).mkdir()
+    second = new_run_id(config, tmp_path)
+    assert second != first and second.startswith(first.split("_")[0])

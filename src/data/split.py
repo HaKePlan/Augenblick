@@ -19,29 +19,22 @@ left 3 of 5 animals without any validation session.)
 
 The result depends only on each subject's own sessions, so adding a new
 animal never moves anyone else. Adding sessions to an existing animal can;
-write_split() refuses that without --force, which protects the locked test set.
+write_split() refuses that without force=True, which protects the locked test set.
 
-    python -m src.data.split [EXPORT.xlsx] [--project X.boris] [--force]
-
-writes data/splits.json. Re-running with more data may only add sessions;
-changing an existing assignment requires --force.
+Notebook usage: ``table, status = make_split(annotations, media_map)`` writes
+data/splits.json; ``print(summarise(table, annotations))`` shows the result.
 """
 
-import argparse
 import hashlib
 import re
-import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
-from src.data.boris import load_boris_export
-from src.data.boris_project import load_media_map
 from src.shared import (
     SPLITS_FILE,
     BorisAnnotations,
-    SourceConfig,
     SplitAssignment,
     SplitConfig,
     SplitName,
@@ -198,7 +191,7 @@ def write_split(table: SplitTable, path: Path = SPLITS_FILE, force: bool = False
         if changed and not force:
             raise RuntimeError(
                 f"{len(changed)} existing assignments would change (e.g. {changed[:3]}). "
-                "That would leak the locked test set. Use --force only if this is intended."
+                "That would leak the locked test set. Use force=True only if this is intended."
             )
         status = "overwritten" if changed else "extended"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -240,24 +233,14 @@ def summarise(table: SplitTable, annotations: BorisAnnotations) -> str:
     return "\n".join(lines)
 
 
-def main(argv: list[str] | None = None) -> None:
-    source = SourceConfig()
-    parser = argparse.ArgumentParser(description="Session-level train/val/test split.")
-    parser.add_argument("export", nargs="?", type=Path, default=source.annotation_file)
-    parser.add_argument("--project", type=Path, default=source.boris_project)
-    parser.add_argument("--out", type=Path, default=SPLITS_FILE)
-    parser.add_argument("--force", action="store_true", help="allow changing existing assignments")
-    args = parser.parse_args(argv)
-    if args.export is None or args.project is None:
-        sys.exit("need the export and the .boris project (args or BLINK_ANNOTATION_FILE / BLINK_BORIS_PROJECT)")
-
-    annotations = load_boris_export(args.export)
+def make_split(
+    annotations: BorisAnnotations,
+    media_map: dict[str, list[str]],
+    config: SplitConfig | None = None,
+    path: Path = SPLITS_FILE,
+    force: bool = False,
+) -> tuple[SplitTable, str]:
+    """Assign splits (balanced on blinks) and write them with overwrite protection."""
     blinks = Counter(e.video_id for e in annotations.events if e.event_type == "blink")
-    table = assign_splits(annotations.videos, load_media_map(args.project), blinks)
-    status = write_split(table, args.out, force=args.force)
-    print(f"{args.out}: {status}\n")
-    print(summarise(table, annotations))
-
-
-if __name__ == "__main__":
-    main()
+    table = assign_splits(annotations.videos, media_map, blinks, config)
+    return table, write_split(table, path, force=force)

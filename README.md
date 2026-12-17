@@ -18,16 +18,23 @@ few special install flags (see the comments in `setup_env.sh`).
 .venv/bin/python -m pytest
 ```
 
-Point the pipeline at the data (outside the repo):
+## Data
 
-```bash
-export BLINK_VIDEO_DIR=/path/to/videos
-export BLINK_ANNOTATION_FILE=/path/to/boris_export.xlsx
-export BLINK_BORIS_PROJECT=/path/to/project.boris
+Put the research data (not in git) here:
 
-# events per video + which video file belongs to which observation
-python -m src.data.boris_summary
 ```
+data/raw/videos/        *.mp4 (file name = <BORIS observation id>_<date>_Cam.mp4)
+data/raw/annotations/   BORIS Excel exports + .boris project files
+```
+
+## Running the pipeline
+
+Open the notebooks in order, with the `.venv` kernel. Each has one
+configuration cell at the top where every setting is written out.
+
+1. `notebooks/01_data.ipynb`: annotations → session split → eye/face crops
+2. `notebooks/02_training.ipynb`: fine-tune pretrained CNNs, experiment log
+3. `notebooks/03_evaluation.ipynb`: test-set metrics, blinks vs. BORIS, report figures
 
 ## Layout
 
@@ -37,11 +44,12 @@ src/data/        BORIS loading, frame extraction, cropping, dataset building
 src/model/       pretrained backbones, training, inference
 src/evaluation/  frame metrics, frames -> blink events, comparison with BORIS
 tests/           pytest
-notebooks/       thin drivers over src/ only
+notebooks/       how the pipeline is run (thin drivers over src/)
 experiments/     log.csv: one row per training run
 report/          LaTeX report (latexmk)
 docs/context/    project context (course material stays local, not in git)
-data/, outputs/  generated, gitignored
+data/            raw research data + everything derived from it (gitignored)
+outputs/         models and run metrics (gitignored)
 ```
 
 See `PLAN.md` for the plan and `CLAUDE.md` for conventions.

@@ -14,7 +14,7 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 
 ## Data situation (as of 17.12.2026)
 
-- **First sample received** (`~/Downloads/transfer-01a27bb6`, 895 MB): 10 chimpanzee videos + `Blinks_Tests_Chimpanzees_DataExport.xlsx` + the `.boris` project. Only **4 videos** (3× Lazima, 1× Obaye) have annotations in the export; the 3 `Bagus_…` and 3 `MajaNew_…` videos do not. The export covers 432 observations (5 chimps, 573 blinks) whose videos we mostly don't have yet. Details: `docs/context/annotation-format.md`.
+- **First sample received** (now in `data/raw/`, 895 MB): 10 videos, the chimpanzee export + `.boris` project, and the orangutan export (17.12., `.boris` project still requested). Chimps: 432 observations, 5 animals (Kume, Lazima, Obaye, Obuasi, Ponima), 573 blinks; 4 of the videos are annotated chimps. **Orangutans:** 193 observations, 2 animals (Bagus, Maja), 867 blinks, same ethogram; the 6 `Bagus_…`/`MajaNew_…` sample videos belong to them. Most videos arrive next week. Details: `docs/context/annotation-format.md`.
 - **The real ethogram differs from the old assumption:** `0.1` = blink, **`0.2` = eyes NOT VISIBLE** (not "eyes closed"), `0.3` = eyes closed (unused), `0.4` = stimulus on. 25 fps, 1920×1080.
 - Setup: the chimp drinks from a juice tube behind glass while watching a stimulus; face mostly frontal, both eyes ≈ 300 px wide at full resolution. The pale eyelid contrasts with the dark eye, so closed eyes are visible. Hard case: looking down vs. eyes closed.
 - **Full dataset later:** handed over physically (drive), very large. It is **not sent over the internet**. Everything must therefore run where the data is (Mac or a server in the student's home network) and be scripted per video so it scales.
@@ -27,6 +27,7 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 ## Decisions
 
 - **Pretrained models, fine-tuned.** From scratch has practically no chance (lecturer). The architecture comparison uses pretrained backbones of different size/type; this also covers the "change the topology" grading requirement.
+- **Notebooks are the main interface** (decided 17.12.): settings explicit in the notebook, no CLI in `src/`.
 - **PyTorch** (+ `timm`/`torchvision`), Python **3.12** in a **venv** (`.venv/`), built by `./setup_env.sh` (uses `uv`). Not 3.14: the MMPose stack doesn't build there.
 - **Face/eye crop with [PrimateFace](https://github.com/KordingLab/PrimateFace)** (RF-DETR face detector + 68 landmarks, runs locally). Tested 17.12.: finds 100 % of visible faces, eye landmarks sit correctly, but the landmarks do *not* follow lid closure → our own classifier is needed. Details in `PLAN.md` stage 2.
 - **No day-by-day schedule.** Work follows the priority order in `PLAN.md`.
@@ -46,21 +47,24 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
   - `giraffenpuzzle-training.ipynb` (and the `-mit-und-ohne-baumstruktur` variant): Keras training. Use its `make_model()` as the "course baseline" architecture in the comparison. Do **not** reuse its random stratified split (we split by individual/video), and question its `RandomRotation(0.5)` augmentation for faces.
   - `giraffenpuzzle-objektextraktion.ipynb`: HSV threshold + morphology extraction. Only needed to show on 1–2 gorilla frames that it fails (grading requirement when skipping extraction). Its helper module comes from the Kaggle dataset `toedtlifhsg/object-extraction`, which is not downloaded.
 - `report/`: LaTeX report (memoir layout taken over from the master thesis, `../bfh-math/vorstudie/latex`). Build with `latexmk` inside `report/`.
-- `src/`: all pipeline code. `tests/`: pytest. `notebooks/`: thin drivers only.
+- `notebooks/`: **the way the pipeline is run** (`01_data`, `02_training`, `03_evaluation`). Thin drivers over `src/`; each has one configuration cell where every setting is written out.
+- `src/`: all pipeline code (no CLI). `tests/`: pytest.
+- `data/raw/videos/`, `data/raw/annotations/`: the research videos, BORIS exports and `.boris` projects (gitignored). Everything derived (split, frame list, crops) also lives under `data/`.
 - `experiments/log.csv`: one row per training run (config + metrics).
 
 ## Code conventions (taken over from the FALCON project, `../bfh-falcon`)
 
-- **All logic lives under `src/`.** Notebooks and scripts are thin drivers; never put real logic in a notebook cell.
+- **All logic lives under `src/`; the notebooks run it.** Notebooks are thin drivers: configuration, calls into `src/`, printing and plotting. Never put real logic in a notebook cell; if a notebook needs something non-trivial, add a function to `src/`.
+- **No CLI in `src/`.** No `argparse`, no `if __name__ == "__main__"`. Each pipeline step is a plain function (`make_split`, `run_extraction`, `train`, …) that the notebooks call. If a script is needed later (long runs on a server), it is a single `run_pipeline.py` at the repo root that mirrors the notebooks; `src/` stays free of it.
 - **Dependency DAG:** `shared ← data ← model ← evaluation`. Lower layers never import from higher ones.
-- **Absolute imports from the repo root** (`from src.shared import config`). Each package's `__init__.py` is its public API with an explicit `__all__`. Run scripts as modules: `python -m src.data.extract`. No `sys.path` hacks.
+- **Absolute imports from the repo root** (`from src.shared import config`). Each package's `__init__.py` is its public API with an explicit `__all__`. No `sys.path` hacks in `src/` (the notebooks' setup cell puts the repo root on the path).
 - **Pydantic v2 is mandatory.**
-  - Config classes extend `pydantic_settings.BaseSettings` with `frozen=True`, overridable via `BLINK_*` environment variables. Use `model_copy(update={...})` for variants.
+  - Config classes (`LabelConfig`, `SplitConfig`, `FrameConfig`, `CropConfig`, `TrainConfig`, `EvalConfig`) are frozen `pydantic.BaseModel`s with documented defaults. **They are created explicitly in the notebook's configuration cell, with every field written out.** No environment variables. Use `model_copy(update={...})` for variants (e.g. one experiment = one changed field).
   - Any structured data crossing a function boundary is a frozen `pydantic.BaseModel` in `src/shared/schemas.py` (single source of truth). No bare `dict` for structured data.
   - `Annotated` + `Field(...)` for domain constraints. Serialise with `.model_dump_json(indent=2)`. Never `vars()` on a model.
-- **Paths only from `src/shared/config.py`.** `ROOT` is anchored on a marker file (`pytest.ini`), overridable via `BLINK_ROOT`. Video and annotation locations come from env vars (`BLINK_VIDEO_DIR`, `BLINK_ANNOTATION_FILE`, `BLINK_BORIS_PROJECT`) because the data lives outside the repo.
-- **Deterministic splits:** assignment by SHA-256 hash of the video id, not `random`. Training seeds are explicit and logged.
-- **Overwrite protection:** generated datasets record checksums; re-running without `--force` skips or errors.
+- **Paths only from `src/shared/config.py`** (`VIDEO_DIR`, `ANNOTATION_DIR`, `CROPS_DIR`, `MODEL_DIR`, …). `ROOT` is anchored on a marker file (`pytest.ini`). Functions take paths as parameters with these as defaults, so a notebook can point elsewhere (e.g. an external drive) explicitly.
+- **Deterministic splits and sampling:** order by salted SHA-256 hash (of the session, of the frame), not `random`. Training seeds are explicit and logged.
+- **Overwrite protection and resumability:** the split and the frame manifest may only grow; changing existing entries needs `force=True`. Crop extraction is checkpointed per video and skips finished videos.
 - Clear names and docstrings. Tests with `python -m pytest`.
 
 ## Working rules

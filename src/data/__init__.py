@@ -1,14 +1,30 @@
-"""BORIS loading, frame extraction, cropping, dataset building. Depends on: shared."""
+"""BORIS loading, split, frame selection, face/eye crops. Depends on: shared."""
 
 from src.data.boris import load_boris_export, normalise_code, parse_number, time_to_frame
 from src.data.boris_project import find_videos, load_media_map, match_videos
+from src.data.boris_summary import annotation_summary, match_summary
+from src.data.extract import crop_summary, load_records, run_extraction
+from src.data.inspect import contact_sheet
+from src.data.frames import build_manifest, select_frames
+from src.data.split import load_split, make_split, summarise as split_summary
 
 __all__ = [
+    "annotation_summary",
+    "build_manifest",
+    "contact_sheet",
+    "crop_summary",
     "find_videos",
     "load_boris_export",
     "load_media_map",
+    "load_records",
+    "load_split",
+    "make_split",
+    "match_summary",
     "match_videos",
     "normalise_code",
     "parse_number",
+    "run_extraction",
+    "select_frames",
+    "split_summary",
     "time_to_frame",
 ]
