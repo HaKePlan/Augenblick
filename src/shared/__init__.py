@@ -11,13 +11,21 @@ from src.shared.config import (
     SourceConfig,
     SplitConfig,
     SPLITS_FILE,
+    TrainConfig,
     CROPS_DIR,
     FRAMES_DIR,
     CropConfig,
     FrameConfig,
 )
 from src.shared.schemas import (
+    CLASSES,
     BorisAnnotations,
+    ClassMetrics,
+    CropKind,
+    EpochResult,
+    FrameMetrics,
+    RunSummary,
+    TrainClass,
     CropRecord,
     CropStatus,
     Detection,
@@ -43,6 +51,14 @@ from src.shared.schemas import (
 )
 
 __all__ = [
+    "CLASSES",
+    "ClassMetrics",
+    "CropKind",
+    "EpochResult",
+    "FrameMetrics",
+    "RunSummary",
+    "TrainClass",
+    "TrainConfig",
     "CROPS_DIR",
     "CropConfig",
     "CropRecord",

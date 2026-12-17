@@ -20,6 +20,9 @@ SplitName = Literal["train", "val", "test"]
 # around a blink) is only used for inspection and evaluation.
 FrameLabel = Literal["open", "closed", "not_visible", "transition"]
 CropStatus = Literal["ok", "no_face", "read_error"]
+TrainClass = Literal["open", "closed", "not_visible"]
+CLASSES: tuple[TrainClass, ...] = ("open", "closed", "not_visible")  # index = class id
+CropKind = Literal["eyes", "faces"]
 
 
 class _Frozen(BaseModel):
@@ -167,6 +170,48 @@ class CropRecord(_Frozen):
     eye_confidence: float | None = None  # mean landmark score of the 12 eye points
     eye_path: str | None = None   # relative to the crops directory
     face_path: str | None = None
+
+
+# ── Frame-level metrics and training runs ─────────────────────────────────────
+
+
+class ClassMetrics(_Frozen):
+    precision: float | None
+    recall: float | None
+    f1: float | None
+    support: NonNegativeInt
+
+
+class FrameMetrics(_Frozen):
+    """Frame-level classification metrics. Confusion rows = true, columns = predicted."""
+
+    classes: tuple[str, ...]
+    confusion: tuple[tuple[int, ...], ...]
+    accuracy: float | None
+    macro_f1: float | None
+    per_class: dict[str, ClassMetrics]
+
+
+class EpochResult(_Frozen):
+    epoch: NonNegativeInt
+    train_accuracy: float | None
+    val_accuracy: float | None
+    val_macro_f1: float | None
+    val_recall_closed: float | None
+    seconds: float
+
+
+class RunSummary(_Frozen):
+    """What a training run produced (written next to the checkpoint)."""
+
+    run_id: str
+    git_commit: str
+    config: dict
+    n_images: dict[str, dict[str, int]]   # split → class → count
+    best_epoch: NonNegativeInt
+    history: tuple[EpochResult, ...]
+    train_metrics: FrameMetrics
+    val_metrics: FrameMetrics
 
 
 # ── Event-level evaluation ────────────────────────────────────────────────────

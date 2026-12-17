@@ -18,6 +18,7 @@ environment variables, e.g.:
 
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -159,6 +160,31 @@ class CropConfig(BaseSettings):
     face_size: int = Field(default=256, gt=0)       # saved face crop (square)
     det_threshold: float = Field(default=0.3, gt=0, lt=1)
     device: str = "mps"
+
+
+class TrainConfig(BaseSettings):
+    """
+    One training run (src/model/train.py). Change one thing at a time.
+
+    Override via BLINK_TRAIN_* environment variables or the CLI, e.g.
+      BLINK_TRAIN_ARCH=resnet18 python -m src.model.train
+    """
+
+    model_config = SettingsConfigDict(env_prefix="BLINK_TRAIN_", frozen=True)
+
+    arch: str = "mobilenetv3_small_100"   # any timm model name
+    pretrained: bool = True
+    freeze_backbone: bool = False         # train only the new classifier head
+    crop_kind: Literal["eyes", "faces"] = "eyes"
+    img_size: tuple[int, int] = (96, 288)  # (h, w); eye crops are 1:3, faces use (h, h)
+    epochs: int = Field(default=15, ge=1)
+    batch_size: int = Field(default=32, ge=1)
+    lr: float = Field(default=3e-4, gt=0)
+    weight_decay: float = Field(default=1e-4, ge=0)
+    seed: int = 0
+    device: str = "mps"
+    min_eye_confidence: float = Field(default=0.0, ge=0, le=1)  # drop crops with unsure eye landmarks
+    notes: str = ""
 
 
 FRAMES_DIR = DATA_DIR / "frames"     # manifest.json

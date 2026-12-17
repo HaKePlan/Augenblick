@@ -49,7 +49,8 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 
 ## Stage 3 – Frame classifier (graded core)
 
-- ☐ Baseline: one small pretrained network fine-tuned, open vs. closed
+- ◐ Training code ready (`python -m src.model.train`, `src/model/`): timm backbone with ImageNet weights + new 3-class head (open / closed / not_visible), eye or face crops, augmentation (flip, small affine, brightness/contrast), inverse-frequency class weights, best epoch by **val macro-F1**, run outputs in `outputs/` + one row in `experiments/log.csv`. Smoke test on the 4 sample videos runs on `mps` (numbers meaningless with 19 training images)
+- ☐ Baseline: one small pretrained network fine-tuned on the full data (`mobilenetv3_small_100`, eye crops)
 - ☐ Architecture comparison, one change at a time, ≥ 3 topologies, e.g.:
   - small: MobileNetV3-Small
   - medium: ResNet-18 / EfficientNet-B0
