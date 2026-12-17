@@ -120,6 +120,51 @@ class SplitConfig(BaseSettings):
 SPLITS_FILE = DATA_DIR / "splits.json"
 
 
+# ── Frame selection and cropping ──────────────────────────────────────────────
+
+
+class FrameConfig(BaseSettings):
+    """
+    Which frames become training images (see src/data/frames.py).
+
+    Offsets are in frames relative to the annotated blink frame. One blink
+    checked by eye (Obaye_MakalaH1-9, 9.28 s): open at −3, half at −2, closed
+    from −1 to at least +3. So ±1 is safely closed; ±2/±3 are kept as
+    "transition" for inspection only.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="BLINK_FRAMES_", frozen=True)
+
+    closed_offsets: list[int] = [-1, 0, 1]
+    transition_offsets: list[int] = [-3, -2, 2, 3]
+    open_min_distance_s: float = Field(default=0.5, gt=0)   # from any blink
+    open_margin_s: float = Field(default=0.2, ge=0)         # from not-visible periods
+    open_per_blink: float = Field(default=3.0, ge=0)        # ≈ balances closed (3 per blink)
+    open_per_video: int = Field(default=1, ge=0)            # extra variety, also from blink-free clips
+    open_min_spacing: int = Field(default=12, ge=1)         # frames between open samples
+    not_visible_edge: int = Field(default=2, ge=0)          # frames skipped at period edges
+    not_visible_per_period: int = Field(default=2, ge=0)
+    not_visible_min_spacing: int = Field(default=12, ge=1)
+
+
+class CropConfig(BaseSettings):
+    """Geometry of the eye and face crops (see src/data/crops.py)."""
+
+    model_config = SettingsConfigDict(env_prefix="BLINK_CROP_", frozen=True)
+
+    eye_margin: float = Field(default=0.25, ge=0)   # extra width on each side, as fraction of eye span
+    eye_aspect: float = Field(default=3.0, gt=0)    # width / height of the eye crop
+    eye_size: tuple[int, int] = (384, 128)          # saved eye crop (w, h)
+    face_margin: float = Field(default=0.1, ge=0)   # around the detector box
+    face_size: int = Field(default=256, gt=0)       # saved face crop (square)
+    det_threshold: float = Field(default=0.3, gt=0, lt=1)
+    device: str = "mps"
+
+
+FRAMES_DIR = DATA_DIR / "frames"     # manifest.json
+CROPS_DIR = DATA_DIR / "crops"       # eyes/, faces/, records/
+
+
 # ── Event-level evaluation ────────────────────────────────────────────────────
 
 

@@ -11,9 +11,19 @@ from src.shared.config import (
     SourceConfig,
     SplitConfig,
     SPLITS_FILE,
+    CROPS_DIR,
+    FRAMES_DIR,
+    CropConfig,
+    FrameConfig,
 )
 from src.shared.schemas import (
     BorisAnnotations,
+    CropRecord,
+    CropStatus,
+    Detection,
+    FrameLabel,
+    FrameManifest,
+    FrameSample,
     DetectionCounts,
     EventEvaluation,
     EventType,
@@ -33,6 +43,16 @@ from src.shared.schemas import (
 )
 
 __all__ = [
+    "CROPS_DIR",
+    "CropConfig",
+    "CropRecord",
+    "CropStatus",
+    "Detection",
+    "FRAMES_DIR",
+    "FrameConfig",
+    "FrameLabel",
+    "FrameManifest",
+    "FrameSample",
     "DATA_DIR",
     "EXPERIMENT_LOG",
     "MODEL_DIR",

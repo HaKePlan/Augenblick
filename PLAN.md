@@ -40,7 +40,8 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 - Environment: works on Python 3.12 with `mmcv-lite<2.2`, `mmdet`/`mmpose` without deps, `setuptools<81`; not on 3.14 (`xtcocotools` won't build). Now the project venv (`./setup_env.sh`).
 
 
-- ☐ Frame extraction around labelled events + sampled "open" frames (rules in `docs/context/approach.md`)
+- ☑ Frame extraction + crops (`python -m src.data.extract`): frame list (`src/data/frames.py`: closed = blink ±1, transition = ±2/±3 for inspection only, open ≥ 0.5 s from blinks, not_visible from `0.2` periods; ≈ 9,100 frames planned for the full export) → PrimateFace → eye crop (384×128, both eyes) + face crop (256²) per frame, resumable per video. Sample run: 96 frames from 4 videos in 18 s; face found on all open/closed/transition frames, on 12 of 22 not-visible frames
+- ⏸ Some `not_visible` frames show a normal face with open eyes (e.g. Lazima_TestMobali10 f43). Ask researchers what exactly `0.2` means (head turned? gaze away from screen? eyes not judgeable?)
 - ◐ Face/eye crop: PrimateFace chosen (test above); eye region = eye landmarks + margin. Still to build into the pipeline
 - ☐ Show why HSV object extraction fails on this data (one figure, for the report)
 - ☐ Contact sheets per class; skim and fix obvious label problems

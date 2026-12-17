@@ -16,6 +16,10 @@ Species = Literal["orangutan", "chimpanzee"]
 EyeState = Literal["open", "closed"]
 EventType = Literal["blink", "eyes_closed", "not_visible"]
 SplitName = Literal["train", "val", "test"]
+# closed/open/not_visible are training classes; transition (half-closed frames
+# around a blink) is only used for inspection and evaluation.
+FrameLabel = Literal["open", "closed", "not_visible", "transition"]
+CropStatus = Literal["ok", "no_face", "read_error"]
 
 
 class _Frozen(BaseModel):
@@ -116,6 +120,53 @@ class SplitTable(_Frozen):
     test_fraction: float
     assignments: tuple[SplitAssignment, ...]
     undated: tuple[str, ...] = ()  # video ids whose session fell back to the video id
+
+
+# ── Frame samples and crops ───────────────────────────────────────────────────
+
+
+class FrameSample(_Frozen):
+    """One video frame selected for the image dataset, with its label."""
+
+    video_id: str = Field(min_length=1)
+    subject: str = Field(min_length=1)
+    split: SplitName
+    frame: NonNegativeInt
+    time_s: NonNegativeSeconds
+    label: FrameLabel
+    blink_offset: int | None = None  # frames relative to the annotated blink (closed/transition)
+
+
+class FrameManifest(_Frozen):
+    """All selected frames, plus the settings that produced them."""
+
+    config: dict[str, float | int | str | list[int]]
+    samples: tuple[FrameSample, ...]
+
+
+class Detection(_Frozen):
+    """One face found by the face analyzer (pixel coordinates in the frame)."""
+
+    score: float
+    box: tuple[float, float, float, float]  # x1, y1, x2, y2
+    eye_points: tuple[tuple[float, float], ...] = Field(min_length=12, max_length=12)
+    eye_confidence: float  # mean landmark score of the 12 eye points
+
+
+class CropRecord(_Frozen):
+    """Result of face detection and cropping for one FrameSample."""
+
+    video_id: str
+    frame: NonNegativeInt
+    split: SplitName
+    label: FrameLabel
+    status: CropStatus
+    face_score: float | None = None
+    face_box: tuple[float, float, float, float] | None = None   # x1, y1, x2, y2 in the frame
+    eye_box: tuple[float, float, float, float] | None = None
+    eye_confidence: float | None = None  # mean landmark score of the 12 eye points
+    eye_path: str | None = None   # relative to the crops directory
+    face_path: str | None = None
 
 
 # ── Event-level evaluation ────────────────────────────────────────────────────
