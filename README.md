@@ -20,6 +20,10 @@ Point the pipeline at the data (outside the repo):
 ```bash
 export BLINK_VIDEO_DIR=/path/to/videos
 export BLINK_ANNOTATION_FILE=/path/to/boris_export.xlsx
+export BLINK_BORIS_PROJECT=/path/to/project.boris
+
+# events per video + which video file belongs to which observation
+python -m src.data.boris_summary
 ```
 
 ## Layout

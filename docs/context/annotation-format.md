@@ -1,9 +1,29 @@
 # BORIS annotation export format
 
-> **Note (15.12.2026):** everything below was derived from a screenshot of an earlier **gorilla** export (sheets per gorilla, e.g. Adira). The real project data are **orangutans and chimpanzees**; sheet names, file name and possibly codes will differ. Verify against the real Excel file as soon as it arrives. Only code `0.1` (blink) is the target; `0.2` (eyes closed) is used as a helper.
+## Real data (first sample, received 16.12.2026)
 
-File: `Blinks_Gorillas_DataExport_Behaviour_ALL.xlsx` (location: ask the student).
-One sheet per gorilla: `Adira_DataExport_Behaviour`, `Joas_…`, `Makala_…`, `Mobali_…`, `Qaziba_…`, `Tonge_…`.
+Files: `Blinks_Tests_Chimpanzees_DataExport.xlsx` + the BORIS project `Blinks_Tests_Chimpanzees.boris` (JSON).
+
+**Ethogram (from the `.boris` file). It differs from the old gorilla assumption!**
+
+| Code | Type | Category | Meaning | Count in export |
+|---|---|---|---|---|
+| `0.0` | POINT | Eyes | "Blinks" (defined, unused) | 0 |
+| `0.1` | POINT | Eyes | **Blink** (target) | 573 |
+| `0.2` | STATE | Eyes | **Eyes not visible** | 1353 |
+| `0.3` | STATE | Eyes | Eyes closed (defined, unused) | 0 |
+| `0.4` | STATE | Stimuli | Stimulus on | 432 (one per observation) |
+
+- **No eyes-closed periods are annotated.** "Closed" training frames can only come from blinks. `0.2` gives a free label for a `not_visible` class.
+- Every clip starts and ends with ~0.8 s of `0.2` (clip edges).
+- 5 sheets `Blinks_<Name>`, one per chimpanzee: Kume, Lazima, Obaye, Obuasi, Ponima. 432 observations, 139.5 min, 25 fps everywhere.
+- Columns: `Observation id, Description, Total duration, Media duration (s), FPS (frame/s), Subject, Observation duration by subject by observation, Behavior, Behavioral category, Behavior type, Start (s), Stop (s), Duration (s), Comment start, Comment stop`. Numbers are real numeric cells.
+- `Description` sometimes holds notes, e.g. "Camera bad positioned" (10 observations): candidates for exclusion.
+- **Video ↔ observation mapping:** the `.boris` file lists the media path per observation (`observations[id].file["1"]`, Windows paths). Match by file basename, e.g. `Obaye_MakalaH1-9_01.02.21_Cam.mp4` → `Obaye_MakalaH1-9`. File names carry an extra date and `_Cam`.
+- Observations come in two conditions (folders `<Name>_Ape` / `<Name>_Human`), presumably the stimulus type.
+- Videos: 1920×1080, 25 fps, H.264 MP4, 10–110 s.
+
+## Old notes (gorilla screenshot, before real data)
 
 Columns (F/G confirmed from the screenshot: numeric cells, right-aligned; `NA` is text), from a screenshot of the Adira sheet (`boris-export-screenshot.jpg` in this folder) (Spanish Excel UI, decimal comma). Headers are partly truncated in the screenshot; verify the exact names when loading:
 

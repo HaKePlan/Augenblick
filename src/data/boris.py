@@ -1,12 +1,13 @@
 """
-Load eye events (blinks, eyes-closed periods) from a BORIS Excel export.
+Load eye events (blinks, not-visible and eyes-closed periods) from a BORIS Excel export.
 
 Expected layout (one sheet per animal, see docs/context/annotation-format.md):
 
     Observation id | … | Subject | Behavior | Behavioral category | …
     | Behavior type | Start (s) | Stop (s) | Duration (s) | …
 
-- "Behavior" holds the ethogram code (0.1 = blink, 0.2 = eyes closed).
+- "Behavior" holds the ethogram code (0.1 = blink, 0.2 = eyes not visible,
+  0.3 = eyes closed; see LabelConfig).
 - Numbers may be real numeric cells or text with a decimal comma ("9,667").
 - POINT events (blinks) have "NA" as stop/duration.
 
@@ -43,6 +44,8 @@ _COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "start": ("starts", "start"),
     "stop": ("stops", "stop"),
     "media_duration": ("mediadurations", "mediaduration"),
+    "fps": ("fpsframes", "fps"),
+    "description": ("description",),
 }
 _REQUIRED = ("video_id", "subject", "code", "behavior_type", "start", "stop")
 
@@ -90,15 +93,35 @@ def _resolve_columns(columns: list[object], sheet: str) -> dict[str, object]:
     return resolved
 
 
+def _optional_number(row: pd.Series, cols: dict[str, object], field: str, issue) -> float | None:
+    """Value of an optional numeric column, None if the column or value is absent."""
+    if field not in cols:
+        return None
+    try:
+        return parse_number(row[cols[field]])
+    except ValueError:
+        issue(f"unreadable {field} {row[cols[field]]!r}")
+        return None
+
+
+def _optional_text(row: pd.Series, cols: dict[str, object], field: str) -> str:
+    if field not in cols:
+        return ""
+    value = row[cols[field]]
+    text = "" if value is None else str(value).strip()
+    return "" if text.lower() in _MISSING_TOKENS else text
+
+
 def _load_sheet(
     df: pd.DataFrame, sheet: str, labels: LabelConfig
 ) -> tuple[list[EyeEvent], list[VideoInfo], list[LoadIssue]]:
     cols = _resolve_columns(list(df.columns), sheet)
     code_to_type: dict[str, EventType] = {
         normalise_code(labels.blink_code): "blink",
+        normalise_code(labels.not_visible_code): "not_visible",
         normalise_code(labels.eyes_closed_code): "eyes_closed",
     }
-    expected_kind = {"blink": "POINT", "eyes_closed": "STATE"}
+    expected_kind = {"blink": "POINT", "not_visible": "STATE", "eyes_closed": "STATE"}
 
     events: list[EyeEvent] = []
     videos: dict[str, VideoInfo] = {}
@@ -116,14 +139,13 @@ def _load_sheet(
             continue  # empty trailing rows
 
         if video_id not in videos:
-            duration = None
-            if "media_duration" in cols:
-                try:
-                    duration = parse_number(row[cols["media_duration"]])
-                except ValueError:
-                    issue(f"unreadable media duration {row[cols['media_duration']]!r}")
             videos[video_id] = VideoInfo(
-                video_id=video_id, subject=subject, sheet=sheet, media_duration_s=duration
+                video_id=video_id,
+                subject=subject,
+                sheet=sheet,
+                media_duration_s=_optional_number(row, cols, "media_duration", issue),
+                fps=_optional_number(row, cols, "fps", issue) or None,
+                description=_optional_text(row, cols, "description"),
             )
 
         event_type = code_to_type.get(normalise_code(row[cols["code"]]))
@@ -149,7 +171,7 @@ def _load_sheet(
                 issue(f"blink with stop {stop} != start {start}; using start")
             stop = start
         elif stop is None:
-            issue("eyes_closed without stop time; skipped")
+            issue(f"{event_type} without stop time; skipped")
             continue
 
         if stop < start:
@@ -170,7 +192,7 @@ def _load_sheet(
 
 
 def load_boris_export(path: Path, labels: LabelConfig | None = None) -> BorisAnnotations:
-    """Load blinks and eyes-closed periods from all sheets of a BORIS export.
+    """Load blinks, not-visible and eyes-closed periods from all sheets of a BORIS export.
 
     Events are sorted by video and start time. Other behaviours are ignored.
     """

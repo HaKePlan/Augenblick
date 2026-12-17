@@ -63,13 +63,14 @@ class SourceConfig(BaseSettings):
     Where the raw research data lives (outside the repo).
 
     Override via BLINK_* environment variables:
-      BLINK_VIDEO_DIR, BLINK_ANNOTATION_FILE
+      BLINK_VIDEO_DIR, BLINK_ANNOTATION_FILE, BLINK_BORIS_PROJECT
     """
 
     model_config = SettingsConfigDict(env_prefix="BLINK_", frozen=True)
 
     video_dir: Path | None = None
-    annotation_file: Path | None = None
+    annotation_file: Path | None = None   # BORIS Excel export
+    boris_project: Path | None = None     # BORIS project (.boris, JSON)
 
 
 # ── Label conventions ─────────────────────────────────────────────────────────
@@ -79,16 +80,17 @@ class LabelConfig(BaseSettings):
     """
     BORIS behaviour codes and frame-rate assumptions.
 
-    The codes come from the researchers' ethogram (see
-    docs/context/annotation-format.md). Verify them against the real export.
-    Codes are compared after normalisation ("0,1", 0.1 and "0.1" are equal).
+    The codes come from the researchers' ethogram, as defined in the .boris
+    project (see docs/context/annotation-format.md). Codes are compared after
+    normalisation ("0,1", 0.1 and "0.1" are equal).
     """
 
     model_config = SettingsConfigDict(env_prefix="BLINK_LABEL_", frozen=True)
 
-    blink_code: str = "0.1"         # POINT event: the target
-    eyes_closed_code: str = "0.2"   # STATE event: helper for "closed" frames
-    expected_fps: float = Field(default=30.0, gt=0)
+    blink_code: str = "0.1"         # POINT: the target
+    not_visible_code: str = "0.2"   # STATE: eyes not visible (head turned, occluded)
+    eyes_closed_code: str = "0.3"   # STATE: eyes closed (defined, unused in the chimp sample)
+    expected_fps: float = Field(default=25.0, gt=0)  # fallback if the export has no FPS column
 
 
 # ── Event-level evaluation ────────────────────────────────────────────────────
@@ -99,7 +101,7 @@ class EvalConfig(BaseSettings):
     Settings for comparing detected with annotated blinks.
 
     tolerance_s: a detection counts as correct if it lies within ± this many
-    seconds of an annotated blink. 0.1 s (= 3 frames at 30 fps) is a
+    seconds of an annotated blink. 0.1 s (= 2.5 frames at 25 fps) is a
     placeholder until the researchers say what they need.
     """
 

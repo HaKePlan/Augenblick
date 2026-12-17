@@ -17,6 +17,11 @@ Legend: ☐ open · ◐ in progress · ☑ done · ⏸ waiting on someone else
 
 ## Stage 1 – Data in (needs sample videos)
 
+First findings (17.12., see `docs/context/annotation-format.md`): 25 fps, 1080p; ethogram `0.2` = not visible (not closed!); only 4 of 10 videos annotated; export covers 432 observations. One blink checked by eye: lid closed from frame −1 to ≥ +3 around the marked frame.
+
+- ☑ Code fixed to the real ethogram (`0.2` = `not_visible`, `0.3` = `eyes_closed`, 25 fps) and video ↔ observation matching via the `.boris` file (`src/data/boris_project.py`)
+- ⏸ Ask researchers: annotations for the `Bagus_…`/`MajaNew_…` videos? The videos for the other 428 observations? Species of Bagus and Maja?
+
 - ☐ Decide where videos live (Mac / home server); set `BLINK_VIDEO_DIR`, `BLINK_ANNOTATION_FILE`
 - ☐ `ffprobe` every video: fps (expect 30, check for variable frame rate), resolution, duration, codec
 - ☐ Load BORIS export; match `Observation id` ↔ video file names; report mismatches

@@ -12,14 +12,16 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 
 **The working result matters more than the grade**, to both the student and the lecturer. The aim is a tool the researchers can actually use. Rough edges are fine: this is a semester project, not a thesis.
 
-## Data situation (as of 15.12.2026)
+## Data situation (as of 17.12.2026)
 
-- **Sample first:** 5–10 videos per species, each with its BORIS Excel coding. Not yet received.
+- **First sample received** (`~/Downloads/transfer-01a27bb6`, 895 MB): 10 chimpanzee videos + `Blinks_Tests_Chimpanzees_DataExport.xlsx` + the `.boris` project. Only **4 videos** (3× Lazima, 1× Obaye) have annotations in the export; the 3 `Bagus_…` and 3 `MajaNew_…` videos do not. The export covers 432 observations (5 chimps, 573 blinks) whose videos we mostly don't have yet. Details: `docs/context/annotation-format.md`.
+- **The real ethogram differs from the old assumption:** `0.1` = blink, **`0.2` = eyes NOT VISIBLE** (not "eyes closed"), `0.3` = eyes closed (unused), `0.4` = stimulus on. 25 fps, 1920×1080.
+- Setup: the chimp drinks from a juice tube behind glass while watching a stimulus; face mostly frontal, both eyes ≈ 300 px wide at full resolution. The pale eyelid contrasts with the dark eye, so closed eyes are visible. Hard case: looking down vs. eyes closed.
 - **Full dataset later:** handed over physically (drive), very large. It is **not sent over the internet**. Everything must therefore run where the data is (Mac or a server in the student's home network) and be scripted per video so it scales.
 - Video file names should match the BORIS `Observation id`.
 - Faces are usually frontal and centred, but small or turned-away faces occur.
 - Videos are **fully annotated**: a frame without a blink annotation really has no visible blink.
-- Only behaviour code **`0.1` (blink)** is the target. The researchers relate blink timing to social events, so **timing accuracy matters**. Code `0.2` (eyes closed) is still used as a source of "closed" training frames and to keep long closures from being counted as blinks.
+- Only behaviour code **`0.1` (blink)** is the target. The researchers relate blink timing to social events (stimulus `0.4`), so **timing accuracy matters**. Code `0.2` (eyes not visible) labels frames where the classifier's answer is meaningless: use it for a `not_visible` class and to exclude those stretches.
 - The student has asked the researchers what accuracy and timing tolerance they would accept. The use-case section (`docs/use-case.md`, then report chapter) waits for their answer.
 
 ## Decisions
@@ -51,7 +53,7 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
   - Config classes extend `pydantic_settings.BaseSettings` with `frozen=True`, overridable via `BLINK_*` environment variables. Use `model_copy(update={...})` for variants.
   - Any structured data crossing a function boundary is a frozen `pydantic.BaseModel` in `src/shared/schemas.py` (single source of truth). No bare `dict` for structured data.
   - `Annotated` + `Field(...)` for domain constraints. Serialise with `.model_dump_json(indent=2)`. Never `vars()` on a model.
-- **Paths only from `src/shared/config.py`.** `ROOT` is anchored on a marker file (`pytest.ini`), overridable via `BLINK_ROOT`. Video and annotation locations come from env vars (`BLINK_VIDEO_DIR`, `BLINK_ANNOTATION_FILE`) because the data lives outside the repo.
+- **Paths only from `src/shared/config.py`.** `ROOT` is anchored on a marker file (`pytest.ini`), overridable via `BLINK_ROOT`. Video and annotation locations come from env vars (`BLINK_VIDEO_DIR`, `BLINK_ANNOTATION_FILE`, `BLINK_BORIS_PROJECT`) because the data lives outside the repo.
 - **Deterministic splits:** assignment by SHA-256 hash of the video id, not `random`. Training seeds are explicit and logged.
 - **Overwrite protection:** generated datasets record checksums; re-running without `--force` skips or errors.
 - Clear names and docstrings. Tests with `python -m pytest`.

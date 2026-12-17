@@ -13,7 +13,9 @@ def test_root_is_anchored_on_marker():
 def test_label_defaults():
     cfg = LabelConfig()
     assert cfg.blink_code == "0.1"
-    assert cfg.expected_fps == 30.0
+    assert cfg.not_visible_code == "0.2"
+    assert cfg.eyes_closed_code == "0.3"
+    assert cfg.expected_fps == 25.0
 
 
 def test_eye_event_rejects_stop_before_start():

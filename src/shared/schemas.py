@@ -14,7 +14,7 @@ NonNegativeInt = Annotated[int, Field(ge=0)]
 
 Species = Literal["orangutan", "chimpanzee"]
 EyeState = Literal["open", "closed"]
-EventType = Literal["blink", "eyes_closed"]
+EventType = Literal["blink", "eyes_closed", "not_visible"]
 
 
 class _Frozen(BaseModel):
@@ -27,7 +27,8 @@ class _Frozen(BaseModel):
 class EyeEvent(_Frozen):
     """One annotated (or detected) eye event in one video, in seconds.
 
-    A blink is a point in time (start_s == stop_s); eyes_closed is an interval.
+    A blink is a point in time (start_s == stop_s); eyes_closed and
+    not_visible are intervals.
     """
 
     video_id: str = Field(min_length=1)  # = BORIS "Observation id"
@@ -50,6 +51,8 @@ class VideoInfo(_Frozen):
     subject: str = Field(min_length=1)
     sheet: str
     media_duration_s: NonNegativeSeconds | None = None
+    fps: Annotated[float, Field(gt=0)] | None = None
+    description: str = ""  # free-text note, e.g. "Camera bad positioned"
 
 
 class LoadIssue(_Frozen):
@@ -67,6 +70,29 @@ class BorisAnnotations(_Frozen):
     events: tuple[EyeEvent, ...]
     videos: tuple[VideoInfo, ...]
     issues: tuple[LoadIssue, ...]
+
+
+# ── Video files ↔ observations ────────────────────────────────────────────────
+
+
+class VideoMatch(_Frozen):
+    """A video file on disk linked to its BORIS observation."""
+
+    video_id: str = Field(min_length=1)
+    path: str
+
+
+class VideoMatchReport(_Frozen):
+    """Result of linking video files to observations via the .boris project.
+
+    matched: files with an observation.
+    unmatched_files: video files no observation refers to (no annotation).
+    missing_files: observations whose video file is not in the folder.
+    """
+
+    matched: tuple[VideoMatch, ...]
+    unmatched_files: tuple[str, ...]
+    missing_files: tuple[str, ...]
 
 
 # ── Event-level evaluation ────────────────────────────────────────────────────

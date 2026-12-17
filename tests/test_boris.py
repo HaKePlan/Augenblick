@@ -5,15 +5,17 @@ import pytest
 
 from src.data import load_boris_export, normalise_code, parse_number, time_to_frame
 
+# Column layout of the real chimpanzee export (Blinks_Tests_Chimpanzees_DataExport.xlsx).
 COLUMNS = [
     "Observation id", "Description", "Total duration", "Media duration (s)",
-    "Subject", "Behavior", "Behavioral category", "Modifiers", "Behavior type",
+    "FPS (frame/s)", "Subject", "Observation duration by subject by observation",
+    "Behavior", "Behavioral category", "Behavior type",
     "Start (s)", "Stop (s)", "Duration (s)", "Comment start", "Comment stop",
 ]
 
 
-def _row(video, subject, code, category, kind, start, stop, duration="NA"):
-    return [video, None, 484.032, 484, subject, code, category, None, kind,
+def _row(video, subject, code, category, kind, start, stop, duration="NA", description=None):
+    return [video, description, 484.032, 484, 25, subject, 20.0, code, category, kind,
             start, stop, duration, None, None]
 
 
@@ -22,7 +24,9 @@ def export(tmp_path):
     """Two sheets: numeric cells on one, decimal-comma text on the other."""
     numeric = pd.DataFrame(
         [
-            _row("Ana_V1", "Ana", 0.2, "Eyes", "STATE", 7.333, 7.6, 0.267),
+            _row("Ana_V1", "Ana", 0.2, "Eyes", "STATE", 0, 0.88, 0.88, description="Camera bad positioned"),
+            _row("Ana_V1", "Ana", 0.3, "Eyes", "STATE", 7.333, 7.6, 0.267),
+            _row("Ana_V1", "Ana", 0.4, "Stimuli", "STATE", 20.0, 28.0, 8.0),
             _row("Ana_V1", "Ana", 0.1, "Eyes", "POINT", 9.667, 9.667),
             _row("Ana_V1", "Ana", 4.5, "Solitary Positive Behaviour", "STATE", 0, 186.867, 186.867),
             _row("Ana_V1", "Ana", 0.1, "Eyes", "POINT", 12.067, "NA"),
@@ -33,8 +37,9 @@ def export(tmp_path):
     text = pd.DataFrame(
         [
             _row("Bo_V1", "Bo", "0,1", "Eyes", "POINT", "37,133", "37,133"),
-            _row("Bo_V1", "Bo", "0,2", "Eyes", "STATE", "13,733", "22,267", "8,534"),
+            _row("Bo_V1", "Bo", "0,3", "Eyes", "STATE", "13,733", "22,267", "8,534"),
             _row("Bo_V1", "Bo", "0,2", "Eyes", "STATE", "40,133", "NA"),     # no stop → skipped
+            _row("Bo_V1", "Bo", "0,2", "Eyes", "STATE", "60,0", "61,5", "1,5"),
             _row("Bo_V1", "Bo", "0,1", "Eyes", "STATE", "50,0", "50,0"),      # wrong type → kept + issue
             _row("Bo_V1", "Bo", "0,1", "Eyes", "POINT", "NA", "NA"),          # no start → skipped
         ],
@@ -47,12 +52,14 @@ def export(tmp_path):
     return path
 
 
-def test_loads_only_eye_events(export):
+def test_maps_codes_to_event_types(export):
     result = load_boris_export(export)
-    blinks = [e for e in result.events if e.event_type == "blink"]
-    closed = [e for e in result.events if e.event_type == "eyes_closed"]
-    assert len(blinks) == 5  # 3 Ana + 2 Bo (incl. the wrong-type one)
-    assert len(closed) == 2  # one per sheet; the one without stop is skipped
+    by_type = {kind: [e for e in result.events if e.event_type == kind]
+               for kind in ("blink", "not_visible", "eyes_closed")}
+    assert len(by_type["blink"]) == 5        # 3 Ana + 2 Bo (incl. the wrong-type one)
+    assert len(by_type["not_visible"]) == 2  # 0.2: one per sheet; the one without stop is skipped
+    assert len(by_type["eyes_closed"]) == 2  # 0.3: one per sheet
+    assert len(result.events) == 9           # stimulus (0.4) and social codes ignored
 
 
 def test_decimal_comma_and_numeric_cells_give_same_values(export):
@@ -75,14 +82,17 @@ def test_problems_are_reported_with_location(export):
     messages = [(i.sheet, i.row, i.message) for i in issues]
     assert len(issues) == 3
     assert any(sheet.startswith("Bo") and row == 4 and "without stop" in msg for sheet, row, msg in messages)
-    assert any(row == 5 and "expected 'POINT'" in msg for _, row, msg in messages)
-    assert any(row == 6 and "missing start" in msg for _, row, msg in messages)
+    assert any(row == 6 and "expected 'POINT'" in msg for _, row, msg in messages)
+    assert any(row == 7 and "missing start" in msg for _, row, msg in messages)
 
 
 def test_videos_and_sorting(export):
     result = load_boris_export(export)
     assert [v.video_id for v in result.videos] == ["Ana_V1", "Ana_V2", "Bo_V1"]
     assert result.videos[0].media_duration_s == 484
+    assert result.videos[0].fps == 25
+    assert result.videos[0].description == "Camera bad positioned"
+    assert result.videos[1].description == ""
     keys = [(e.video_id, e.start_s) for e in result.events]
     assert keys == sorted(keys)
 

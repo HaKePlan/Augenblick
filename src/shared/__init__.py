@@ -23,6 +23,8 @@ from src.shared.schemas import (
     TimingStats,
     VideoEventResult,
     VideoInfo,
+    VideoMatch,
+    VideoMatchReport,
 )
 
 __all__ = [
@@ -46,4 +48,6 @@ __all__ = [
     "TimingStats",
     "VideoEventResult",
     "VideoInfo",
+    "VideoMatch",
+    "VideoMatchReport",
 ]
