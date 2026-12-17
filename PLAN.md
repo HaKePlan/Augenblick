@@ -31,8 +31,16 @@ First findings (17.12., see `docs/context/annotation-format.md`): 25 fps, 1080p;
 
 ## Stage 2 – Image dataset
 
+PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; scripts and images in `/tmp/blink-inspect/`):
+- Face detector (RF-DETR): face found in **100 %** of visible and blink frames (median score 0.84, face ≈ 226 px wide); also "finds" a face in 68 % of not-visible frames, but with lower score (0.48).
+- 68 landmarks: eye outlines sit correctly on the eyes in visible frames → **eye crop from landmarks works**. In not-visible frames the crops are garbage → train a `not_visible` class on them.
+- Eye aspect ratio from landmarks does **not** follow the blink (0.31 → 0.29 at the blink frame): the landmark model doesn't model lid closure. No training-free baseline → our own classifier is needed (good argument for the report).
+- Speed: 5 frames/s on the Mac GPU (detector + landmarks) → whole-video inference over all frames takes hours; fine for training data, needs a cheaper path (e.g. detector every n-th frame) for full videos.
+- Environment: works on Python 3.12 with `mmcv-lite<2.2`, `mmdet`/`mmpose` without deps, `setuptools<81`; not on 3.14 (`xtcocotools` won't build). Now the project venv (`./setup_env.sh`).
+
+
 - ☐ Frame extraction around labelled events + sampled "open" frames (rules in `docs/context/approach.md`)
-- ☐ Face/eye crop: simplest thing that works (fixed crop → pretrained face detector → small trained detector)
+- ◐ Face/eye crop: PrimateFace chosen (test above); eye region = eye landmarks + margin. Still to build into the pipeline
 - ☐ Show why HSV object extraction fails on this data (one figure, for the report)
 - ☐ Contact sheets per class; skim and fix obvious label problems
 - ☐ Decide on a third class `not_visible` (face turned away / occluded), based on what the sample looks like

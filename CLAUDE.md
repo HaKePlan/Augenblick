@@ -27,7 +27,8 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 ## Decisions
 
 - **Pretrained models, fine-tuned.** From scratch has practically no chance (lecturer). The architecture comparison uses pretrained backbones of different size/type; this also covers the "change the topology" grading requirement.
-- **PyTorch** (+ `timm`/`torchvision`), Python in a **venv** (`.venv/`).
+- **PyTorch** (+ `timm`/`torchvision`), Python **3.12** in a **venv** (`.venv/`), built by `./setup_env.sh` (uses `uv`). Not 3.14: the MMPose stack doesn't build there.
+- **Face/eye crop with [PrimateFace](https://github.com/KordingLab/PrimateFace)** (RF-DETR face detector + 68 landmarks, runs locally). Tested 17.12.: finds 100 % of visible faces, eye landmarks sit correctly, but the landmarks do *not* follow lid closure → our own classifier is needed. Details in `PLAN.md` stage 2.
 - **No day-by-day schedule.** Work follows the priority order in `PLAN.md`.
 - The full A–H use-case check is skipped. Only the quantitative part is written: error costs → minimum blink recall/precision/timing tolerance.
 - Kaggle is not used for the real data. BFH MLMP only for crops, and only if the researchers allow it.
@@ -40,6 +41,10 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 - `docs/context/grading.md`: grading grid and the lecturer's do's and don'ts
 - `docs/context/infra.md`: compute options
 - `docs/context/annotation-format.md`: the BORIS export format
+- `docs/course/notebooks/`: the lecturer's Kaggle notebooks (local only, like the rest of `docs/course/`). Build on them where it fits:
+  - `giraffenpuzzle-evaluation.ipynb`: **most reusable.** Confusion matrix, train vs. test, most-confused images, PR/ROC curves, calibration with Wilson intervals, feature maps. Matches the grading grid closely; reuse its evaluation logic and plots in `src/`.
+  - `giraffenpuzzle-training.ipynb` (and the `-mit-und-ohne-baumstruktur` variant): Keras training. Use its `make_model()` as the "course baseline" architecture in the comparison. Do **not** reuse its random stratified split (we split by individual/video), and question its `RandomRotation(0.5)` augmentation for faces.
+  - `giraffenpuzzle-objektextraktion.ipynb`: HSV threshold + morphology extraction. Only needed to show on 1–2 gorilla frames that it fails (grading requirement when skipping extraction). Its helper module comes from the Kaggle dataset `toedtlifhsg/object-extraction`, which is not downloaded.
 - `report/`: LaTeX report (memoir layout taken over from the master thesis, `../bfh-math/vorstudie/latex`). Build with `latexmk` inside `report/`.
 - `src/`: all pipeline code. `tests/`: pytest. `notebooks/`: thin drivers only.
 - `experiments/log.csv`: one row per training run (config + metrics).

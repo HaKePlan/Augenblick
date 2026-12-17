@@ -9,9 +9,12 @@ Research data (videos, BORIS exports) is **not** part of this repository.
 
 ## Setup
 
+Needs [uv](https://docs.astral.sh/uv/) (`brew install uv`). The script creates
+`.venv` with Python 3.12 and the PrimateFace face/landmark stack, which needs a
+few special install flags (see the comments in `setup_env.sh`).
+
 ```bash
-python3.14 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+./setup_env.sh
 .venv/bin/python -m pytest
 ```
 

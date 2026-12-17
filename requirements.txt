@@ -1,12 +1,23 @@
-# Great-ape blink detection: Python dependencies (Python 3.14, venv in .venv/)
-# Install: python3.14 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# Great-ape blink detection: Python dependencies.
+# Python 3.12 (PrimateFace's MMPose stack does not build on 3.14).
+# Don't pip install this file alone: run ./setup_env.sh, which also installs
+# requirements-mm.txt with the special flags that stack needs.
 
 # Core ML
-torch>=2.15
-torchvision>=0.29
+torch==2.16.0
+torchvision==0.29.2
 timm>=1.0
-numpy>=2.0
+numpy>=2.0,<3
 scikit-learn>=1.5
+
+# Face detection + 68 landmarks (RF-DETR detector, MMPose landmark model)
+primateface[rfdetr]==1.0.0
+mmengine==0.10.7
+mmcv-lite==2.1.0          # pure Python; mmdet 3.3 rejects mmcv >= 2.2
+setuptools<81             # mmengine still imports pkg_resources
+munkres
+json_tricks
+six
 
 # Video / images
 opencv-python>=4.10
