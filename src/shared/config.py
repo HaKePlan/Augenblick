@@ -19,7 +19,7 @@ environment variables, e.g.:
 import os
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # ── Paths inside the repository ───────────────────────────────────────────────
@@ -91,6 +91,33 @@ class LabelConfig(BaseSettings):
     not_visible_code: str = "0.2"   # STATE: eyes not visible (head turned, occluded)
     eyes_closed_code: str = "0.3"   # STATE: eyes closed (defined, unused in the chimp sample)
     expected_fps: float = Field(default=25.0, gt=0)  # fallback if the export has no FPS column
+
+
+# ── Train / validation / test split ───────────────────────────────────────────
+
+
+class SplitConfig(BaseSettings):
+    """
+    Session-level split (see src/data/split.py).
+
+    The salt is part of the hash: changing it reshuffles every session, so it
+    is only changed deliberately (and the old test set is then burnt).
+    """
+
+    model_config = SettingsConfigDict(env_prefix="BLINK_SPLIT_", frozen=True)
+
+    val_fraction: float = Field(default=0.15, ge=0, lt=1)
+    test_fraction: float = Field(default=0.15, gt=0, lt=1)
+    salt: str = "blink-split-v1"
+
+    @model_validator(mode="after")
+    def _fractions_leave_training_data(self) -> "SplitConfig":
+        if self.val_fraction + self.test_fraction >= 1:
+            raise ValueError("val_fraction + test_fraction must be < 1")
+        return self
+
+
+SPLITS_FILE = DATA_DIR / "splits.json"
 
 
 # ── Event-level evaluation ────────────────────────────────────────────────────

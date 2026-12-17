@@ -15,6 +15,7 @@ NonNegativeInt = Annotated[int, Field(ge=0)]
 Species = Literal["orangutan", "chimpanzee"]
 EyeState = Literal["open", "closed"]
 EventType = Literal["blink", "eyes_closed", "not_visible"]
+SplitName = Literal["train", "val", "test"]
 
 
 class _Frozen(BaseModel):
@@ -93,6 +94,28 @@ class VideoMatchReport(_Frozen):
     matched: tuple[VideoMatch, ...]
     unmatched_files: tuple[str, ...]
     missing_files: tuple[str, ...]
+
+
+# ── Train / validation / test split ───────────────────────────────────────────
+
+
+class SplitAssignment(_Frozen):
+    """Which split one observation (clip) belongs to, and via which session."""
+
+    video_id: str = Field(min_length=1)
+    subject: str = Field(min_length=1)
+    session: str = Field(min_length=1)  # "<subject>_<YYYY-MM-DD>", or the video id if no date
+    split: SplitName
+
+
+class SplitTable(_Frozen):
+    """The complete split, as written to data/splits.json."""
+
+    salt: str
+    val_fraction: float
+    test_fraction: float
+    assignments: tuple[SplitAssignment, ...]
+    undated: tuple[str, ...] = ()  # video ids whose session fell back to the video id
 
 
 # ── Event-level evaluation ────────────────────────────────────────────────────

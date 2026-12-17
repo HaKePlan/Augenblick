@@ -27,7 +27,8 @@ First findings (17.12., see `docs/context/annotation-format.md`): 25 fps, 1080p;
 - ☐ Load BORIS export; match `Observation id` ↔ video file names; report mismatches
 - ☐ Statistics: blinks per video and species, eyes-closed durations, gaps between blinks
 - ☐ Look at labelled blink frames: is the marked frame really closed? Systematic key-press delay (offset)? Bursts of many "blinks" within < 1 s?
-- ☐ **Fix the test split now**: ~2 videos per species, by hash, never touched for tuning
+- ☑ **Test split fixed** (`python -m src.data.split`, writes `data/splits.json`): by recording session (animal + date, 67 sessions), per animal balanced on blinks. Result: train 42 sessions / 368 blinks, val 15 / 107, test 10 / 98; every animal in every split. None of the 4 sample videos is in test. Re-running may only add; changes need `--force`
+- ☐ Extra experiment later: hold out one whole animal
 
 ## Stage 2 – Image dataset
 
