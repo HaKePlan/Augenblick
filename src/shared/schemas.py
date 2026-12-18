@@ -9,6 +9,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
+from src.shared.config import CropConfig
+
 NonNegativeSeconds = Annotated[float, Field(ge=0)]
 NonNegativeInt = Annotated[int, Field(ge=0)]
 
@@ -289,3 +291,36 @@ class EventEvaluation(_Frozen):
     per_video: tuple[VideoEventResult, ...]
     total: DetectionCounts
     timing: TimingStats
+
+
+# ── Whole-video inference ─────────────────────────────────────────────────────
+
+
+class VideoScores(_Frozen):
+    """Per-frame class probabilities for one video, column-wise (one entry per frame).
+
+    Frames without a usable face have None in every probability column.
+    """
+
+    video_id: str
+    run_id: str                       # model that produced the scores
+    fps: float = Field(gt=0)
+    stride: int = Field(ge=1)
+    min_eye_confidence: float
+    crop_config: CropConfig           # crop geometry used; the cache is only reused if it matches
+    expected_frames: int | None = None  # frame count the file reports (None if unknown)
+    face_score: tuple[float | None, ...]
+    p_open: tuple[float | None, ...]
+    p_closed: tuple[float | None, ...]
+    p_not_visible: tuple[float | None, ...]
+
+    @model_validator(mode="after")
+    def _same_length(self) -> "VideoScores":
+        n = len(self.face_score)
+        if any(len(c) != n for c in (self.p_open, self.p_closed, self.p_not_visible)):
+            raise ValueError("all score columns must have one entry per frame")
+        return self
+
+    @property
+    def n_frames(self) -> int:
+        return len(self.face_score)

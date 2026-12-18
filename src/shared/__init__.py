@@ -9,7 +9,11 @@ from src.shared.config import (
     RAW_DIR,
     RUN_DIR,
     VIDEO_DIR,
+    BLINKS_DIR,
+    SCORES_DIR,
+    BlinkConfig,
     EvalConfig,
+    InferConfig,
     LabelConfig,
     SplitConfig,
     SPLITS_FILE,
@@ -51,9 +55,15 @@ from src.shared.schemas import (
     VideoInfo,
     VideoMatch,
     VideoMatchReport,
+    VideoScores,
 )
 
 __all__ = [
+    "BLINKS_DIR",
+    "BlinkConfig",
+    "InferConfig",
+    "SCORES_DIR",
+    "VideoScores",
     "AnnotationSource",
     "CLASSES",
     "ClassMetrics",

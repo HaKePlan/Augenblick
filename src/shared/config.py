@@ -42,6 +42,8 @@ CROPS_DIR = DATA_DIR / "crops"                 # eyes/, faces/, records/
 MODEL_DIR = ROOT / "outputs" / "models"        # checkpoints; gitignored
 RUN_DIR = ROOT / "outputs" / "runs"            # per-run metrics and plots; gitignored
 EXPERIMENT_LOG = ROOT / "experiments" / "log.csv"  # one row per run; in git
+SCORES_DIR = ROOT / "outputs" / "scores"       # per-frame class probabilities per model + video
+BLINKS_DIR = ROOT / "outputs" / "blinks"       # detected blink timestamps (CSV) per model + video
 
 
 class _Settings(BaseModel):
@@ -155,6 +157,60 @@ class TrainConfig(_Settings):
     device: str = "mps"
     min_eye_confidence: float = Field(default=0.0, ge=0, le=1)  # drop crops with unsure eye landmarks
     notes: str = ""
+
+
+# ── Whole videos → blinks ─────────────────────────────────────────────────────
+
+
+class InferConfig(_Settings):
+    """
+    Running a trained classifier over every frame of a video (src/model/infer.py).
+
+    stride: PrimateFace (≈ 5 frames/s on the Mac) runs only on every n-th
+    frame; the frames in between reuse that detection's eye/face box. The
+    classifier itself runs on every frame. stride=1 = detect on every frame.
+    min_eye_confidence: detections with less sure eye landmarks count as "no
+    face" (those frames get no scores and can't produce blinks). Use the same
+    value as in training.
+    """
+
+    stride: int = Field(default=5, ge=1)
+    min_eye_confidence: float = Field(default=0.0, ge=0, le=1)
+    batch_size: int = Field(default=64, ge=1)
+    device: str = "mps"
+
+
+class BlinkConfig(_Settings):
+    """
+    Per-frame probabilities → blink events (src/evaluation/blinks.py).
+
+    Cheap to change: tune these on the validation videos, not on test.
+
+    smooth_frames: centred moving average over p(closed); odd, 1 = no smoothing.
+    closed_threshold: a frame is closed if smoothed p(closed) ≥ this and it
+    has a face and isn't classified not_visible.
+    merge_gap_frames: closed runs separated by at most this many frames are merged.
+    min/max_closed_frames: a closed run of this length is a blink (at 25 fps,
+    1–8 frames = 40–320 ms); longer runs are "eyes closed", not blinks. A
+    blink needs a usable open frame on both sides: a run that touches a face
+    gap, a not_visible frame or the video edge may be the cut-off end of a
+    longer closure and is dropped.
+    timestamp: which frame of a run gives the blink time. BORIS marks were
+    seen to sit about one frame after the lid starts closing.
+    """
+
+    smooth_frames: int = Field(default=1, ge=1)
+    closed_threshold: float = Field(default=0.5, gt=0, lt=1)
+    merge_gap_frames: int = Field(default=1, ge=0)
+    min_closed_frames: int = Field(default=1, ge=1)
+    max_closed_frames: int = Field(default=8, ge=1)
+    timestamp: Literal["start", "middle"] = "start"
+
+    @model_validator(mode="after")
+    def _odd_window(self) -> "BlinkConfig":
+        if self.smooth_frames % 2 == 0:
+            raise ValueError("smooth_frames must be odd (an even window shifts blink times by half a frame)")
+        return self
 
 
 # ── Event-level evaluation ────────────────────────────────────────────────────

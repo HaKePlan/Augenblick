@@ -141,3 +141,13 @@ def test_run_extraction_end_to_end_and_resume(video, tmp_path):
 
     again = run_extraction(annotations, {"V1": video}, table, **{**kwargs, "analyzer": Exploding()})
     assert again == records
+
+
+def test_collapsed_eye_box_gives_no_face_record(video, tmp_path):
+    class Collapsed:
+        def __call__(self, image):
+            return [Detection(score=0.5, box=(10, 5, 54, 45), eye_points=((30.0, 20.0),) * 12,
+                              eye_confidence=0.1)]
+
+    records = process_video(video, [sample(30, "closed")], Collapsed(), tmp_path / "crops", CFG)
+    assert [r.status for r in records] == ["no_face"]

@@ -126,3 +126,24 @@ def evaluate_events(
         total=DetectionCounts(tp=tp, fp=fp, fn=fn),
         timing=timing_stats(all_matches),
     )
+
+
+def evaluation_summary(evaluation: EventEvaluation) -> str:
+    """Per-video and total counts, precision/recall/F1 and timing error as text."""
+    def rate(v: float | None) -> str:
+        return "   –" if v is None else f"{v:4.2f}"
+
+    lines = [f"{evaluation.event_type} events, tolerance ±{evaluation.tolerance_s:.3f} s",
+             f"{'video':32s} {'ann':>4s} {'det':>4s} {'tp':>4s} {'fp':>4s} {'fn':>4s}  prec  rec    F1"]
+    for r in evaluation.per_video:
+        c = r.counts
+        lines.append(f"{r.video_id:32s} {r.n_annotated:4d} {r.n_detected:4d} {c.tp:4d} {c.fp:4d} {c.fn:4d}"
+                     f"  {rate(c.precision)}  {rate(c.recall)}  {rate(c.f1)}")
+    c = evaluation.total
+    lines.append(f"{'TOTAL':32s} {c.tp + c.fn:4d} {c.tp + c.fp:4d} {c.tp:4d} {c.fp:4d} {c.fn:4d}"
+                 f"  {rate(c.precision)}  {rate(c.recall)}  {rate(c.f1)}")
+    t = evaluation.timing
+    if t.n:
+        lines.append(f"timing (detected − annotated, {t.n} matches): mean {t.mean_s * 1000:+.0f} ms, "
+                     f"median {t.median_s * 1000:+.0f} ms, mean |error| {t.mean_abs_s * 1000:.0f} ms")
+    return "\n".join(lines)

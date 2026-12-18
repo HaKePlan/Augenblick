@@ -171,6 +171,12 @@ def changed_assignments(old: SplitTable, new: SplitTable) -> list[str]:
     return changed
 
 
+def videos_in_split(table: SplitTable, video_paths: Mapping[str, Path], split: SplitName) -> dict[str, Path]:
+    """The video files (video_id → path) whose observation is in this split."""
+    in_split = {a.video_id for a in table.assignments if a.split == split}
+    return {v: Path(p) for v, p in sorted(video_paths.items()) if v in in_split}
+
+
 def load_split(path: Path = SPLITS_FILE) -> SplitTable:
     return SplitTable.model_validate_json(Path(path).read_text(encoding="utf-8"))
 

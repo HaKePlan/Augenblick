@@ -15,7 +15,7 @@ import torch
 from torch.utils.data import Dataset
 from torchvision.transforms import v2 as T
 
-from src.shared import CLASSES, CROPS_DIR, CropKind, CropRecord, SplitName
+from src.shared import CLASSES, CROPS_DIR, CropKind, CropRecord, SplitName, TrainConfig
 
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
@@ -41,6 +41,11 @@ def select_records(
         and r.label in CLASSES
         and (r.eye_confidence or 0.0) >= min_eye_confidence
     ]
+
+
+def input_size(config: TrainConfig) -> tuple[int, int]:
+    """(h, w) the network sees: img_size for eye crops, square (h, h) for face crops."""
+    return config.img_size if config.crop_kind == "eyes" else (config.img_size[0],) * 2
 
 
 def build_transform(img_size: tuple[int, int], train: bool) -> T.Compose:

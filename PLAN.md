@@ -65,10 +65,15 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 
 ## Stage 4 – Video → blink timestamps (the real result)
 
-- ☐ Run the classifier over every frame of the test videos → probability curve
-- ☐ Smooth, threshold, find "closed" runs; short run = blink, long run = eyes closed; tune cutoffs on validation videos only
-- ☐ Output a BORIS-like table (video, time, type)
-- ☐ Event-level evaluation against BORIS on the test videos: blink recall, precision, timing error (ms), blink rate per video
+All in `04_blinks.ipynb` (one split at a time, `val` until the end).
+
+- ☑ Classifier over every frame (`run_inference()`, `src/model/infer.py`): PrimateFace on every 5th frame (`InferConfig.stride`), box reused in between; crops cut exactly as in training (incl. JPEG round trip). Per-frame p(open/closed/not_visible) cached in `outputs/scores/<run>/<video>.json`, resumable
+- ☑ Probabilities → events (`detect_events()`, `src/evaluation/blinks.py`, `BlinkConfig`): usable frames (face, not classified not_visible) → optional smoothing → threshold → closed runs (small gaps merged) → 1–8 frames = blink, longer = eyes closed. A blink needs a usable open frame on both sides (otherwise it may be the cut-off end of a longer closure). In the evaluation, blinks inside annotated "not visible" periods count neither way (`outside_not_visible()`)
+- ☑ CSV per video (video, subject, type, start, stop) in `outputs/blinks/<run>/`; timeline plot per video
+- ☑ Event-level evaluation against BORIS (`evaluation_summary()`): precision, recall, F1, timing error per video and in total
+- ☐ With a real model: check on one video that the reused boxes (stride 5) still fit; tune `BlinkConfig` on val (threshold, smoothing, timestamp start vs. middle)
+- ☐ Results per species; blink rate per video
+- ☐ Test split once, at the end
 
 ## Stage 5 – Evaluation for the report
 

@@ -31,7 +31,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from src.model.dataset import CropDataset, build_transform, load_all_records, select_records
+from src.model.dataset import CropDataset, build_transform, input_size, load_all_records, select_records
 from src.model.metrics import frame_metrics
 from src.shared import (
     CLASSES,
@@ -131,7 +131,7 @@ def train(config: TrainConfig, crops_dir: Path = CROPS_DIR, model_dir: Path = MO
           run_dir: Path = RUN_DIR, log_path: Path = EXPERIMENT_LOG) -> RunSummary:
     set_seed(config.seed)
     device = pick_device(config.device)
-    img_size = config.img_size if config.crop_kind == "eyes" else (config.img_size[0],) * 2
+    img_size = input_size(config)
 
     records = load_all_records(crops_dir)
     train_records = select_records(records, ["train"], config.min_eye_confidence)

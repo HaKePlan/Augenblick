@@ -7,7 +7,7 @@ from src.data.extract import crop_summary, load_records, run_extraction
 from src.data.inspect import contact_sheet
 from src.data.frames import build_manifest, select_frames
 from src.data.sources import load_annotations
-from src.data.split import load_split, make_split, summarise as split_summary
+from src.data.split import load_split, make_split, summarise as split_summary, videos_in_split
 
 __all__ = [
     "annotation_summary",
@@ -29,4 +29,5 @@ __all__ = [
     "select_frames",
     "split_summary",
     "time_to_frame",
+    "videos_in_split",
 ]

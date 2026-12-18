@@ -163,11 +163,16 @@ def process_video(
         e_box = eye_box(best.eye_points, config)
         f_box = face_box(best.box, config)
         name = _crop_name(sample)
-        for kind, box, size in (("eyes", e_box, config.eye_size),
-                                ("faces", f_box, (config.face_size, config.face_size))):
+        try:
+            crops = {"eyes": cut(image, e_box, config.eye_size),
+                     "faces": cut(image, f_box, (config.face_size, config.face_size))}
+        except ValueError:   # degenerate box (collapsed landmarks): treat as no face
+            records.append(CropRecord(**base, status="no_face"))
+            continue
+        for kind, crop in crops.items():
             out = crops_dir / kind / name
             out.parent.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(str(out), cut(image, box, size), [cv2.IMWRITE_JPEG_QUALITY, 95])
+            cv2.imwrite(str(out), crop, [cv2.IMWRITE_JPEG_QUALITY, 95])
         records.append(
             CropRecord(
                 **base,
