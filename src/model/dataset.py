@@ -73,7 +73,8 @@ class CropDataset(Dataset):
         self.crop_kind = crop_kind
         self.transform = transform
         self.crops_dir = Path(crops_dir)
-        self.targets = [CLASSES.index(r.label) for r in self.records]
+        # transition frames have no training class: target -1 (only used for prediction)
+        self.targets = [CLASSES.index(r.label) if r.label in CLASSES else -1 for r in self.records]
 
     def __len__(self) -> int:
         return len(self.records)

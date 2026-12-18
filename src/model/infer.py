@@ -53,7 +53,7 @@ def load_model(run_id: str, model_dir: Path = MODEL_DIR, device: str = "cpu") ->
     if tuple(checkpoint["classes"]) != CLASSES:
         raise ValueError(f"model classes {checkpoint['classes']} != {CLASSES}")
     config = TrainConfig.model_validate(checkpoint["config"])
-    model = build_model(config.arch, pretrained=False, freeze_backbone=False)
+    model = build_model(config.arch, pretrained=False, freeze_backbone=False, img_size=input_size(config))
     model.load_state_dict(checkpoint["state_dict"])
     return model.to(pick_device(device)).eval(), config
 

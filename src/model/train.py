@@ -80,8 +80,28 @@ def git_commit() -> str:
         return "unknown"
 
 
-def build_model(arch: str, pretrained: bool, freeze_backbone: bool) -> nn.Module:
-    model = timm.create_model(arch, pretrained=pretrained, num_classes=len(CLASSES))
+def is_vit(arch: str) -> bool:
+    """Vision Transformers get the input size at construction (position embeddings)."""
+    return arch.startswith("vit_")
+
+
+def build_model(arch: str, pretrained: bool, freeze_backbone: bool,
+                img_size: tuple[int, int] | None = None) -> nn.Module:
+    """timm model with a new 3-class head.
+
+    For ViTs (e.g. DINOv2), img_size (h, w) sets the patch grid; it must be a
+    multiple of the patch size (14 for DINOv2). CNNs take any size and ignore it.
+    freeze_backbone: only the classifier head (get_classifier()) trains.
+    """
+    if is_vit(arch):
+        if img_size is None:
+            raise ValueError(f"{arch} needs img_size")
+        model = timm.create_model(arch, pretrained=pretrained, num_classes=len(CLASSES), img_size=img_size)
+        patch = model.patch_embed.patch_size
+        if img_size[0] % patch[0] or img_size[1] % patch[1]:
+            raise ValueError(f"img_size {img_size} must be a multiple of the patch size {patch}")
+    else:
+        model = timm.create_model(arch, pretrained=pretrained, num_classes=len(CLASSES))
     if freeze_backbone:
         for p in model.parameters():
             p.requires_grad = False
@@ -147,7 +167,7 @@ def train(config: TrainConfig, crops_dir: Path = CROPS_DIR, model_dir: Path = MO
     train_eval_loader = DataLoader(train_eval_ds, batch_size=config.batch_size)
     val_loader = DataLoader(val_ds, batch_size=config.batch_size)
 
-    model = build_model(config.arch, config.pretrained, config.freeze_backbone).to(device)
+    model = build_model(config.arch, config.pretrained, config.freeze_backbone, img_size).to(device)
     loss_fn = nn.CrossEntropyLoss(weight=class_weights(train_ds.targets).to(device))
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=config.lr, weight_decay=config.weight_decay)

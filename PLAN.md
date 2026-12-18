@@ -54,11 +54,23 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 
 - ◐ Training code ready (`train()` in `02_training.ipynb`, `src/model/`): timm backbone with ImageNet weights + new 3-class head (open / closed / not_visible), eye or face crops, augmentation (flip, small affine, brightness/contrast), inverse-frequency class weights, best epoch by **val macro-F1**, run outputs in `outputs/` + one row in `experiments/log.csv`. Smoke test on the 4 sample videos runs on `mps` (numbers meaningless with 19 training images)
 - ☐ Baseline: one small pretrained network fine-tuned on the full data (`mobilenetv3_small_100`, eye crops)
-- ☐ Architecture comparison, one change at a time, ≥ 3 topologies, e.g.:
-  - small: MobileNetV3-Small
-  - medium: ResNet-18 / EfficientNet-B0
-  - larger or different family: ConvNeXt-Tiny
-  - plus one topology variant on the best one (e.g. frozen backbone + extra head layer vs. full fine-tune)
+- ☐ Architecture comparison, one change at a time, ≥ 3 topologies (same crops, split, augmentation, evaluation; only the network/mode changes):
+
+  | Run | Network | Pretraining | Mode | `img_size` (h × w) |
+  |---|---|---|---|---|
+  | 1 | MobileNetV3-Small (`mobilenetv3_small_100`) | ImageNet | full fine-tune (baseline) | 96 × 288 |
+  | 2 | ResNet-18 | ImageNet | full fine-tune | 96 × 288 |
+  | 3 | EfficientNet-B0 | ImageNet | full fine-tune | 96 × 288 |
+  | 4 | MobileNetV3-Small | ImageNet | **frozen** backbone, only the head trains | 96 × 288 |
+  | 5 | DINOv2 ViT-S/14 (`vit_small_patch14_dinov2.lvd142m`) | self-supervised, 142 M unlabelled images | **frozen** backbone, only the head trains | 126 × 378 |
+
+  - Why DINOv2 (decided 18.12.): different family (Vision Transformer vs. CNN) and pretraining (self-supervised); frozen features are known to work with few labels (≈ 1,200 training blinks). Expectation only: the validation numbers decide.
+  - Run 4 is the control: it separates "frozen vs. fine-tuned" (1 vs. 4) from "DINOv2 vs. ImageNet CNN" (4 vs. 5). Run 5 changes three things against the baseline; say so in the report.
+  - DINOv2 input: 14-px patches → `img_size` must be a multiple of 14; 126 × 378 ≈ the stored 128 × 384 crop (96 × 288 would give only 7 × 21 patches for a thin lid edge). Crops and frame selection stay unchanged; only the resize differs.
+  - ☑ Code (18.12.): `build_model()` passes `img_size` to timm for ViTs (checks the 14-px multiple); frozen ViT trains only `head.*` (tested); the five runs are in `02_training.ipynb` §5. Smoke run of all five works on `mps`, DINOv2 weights downloaded once (88 MB).
+  - If DINOv2 wins: time it per frame in `04_blinks` (ViT-S is slower than MobileNet; PrimateFace is probably still the bottleneck).
+  - ConvNeXt-Tiny dropped from the default set (DINOv2 replaces it as "larger / different family"); add it back only if time remains.
+  - Report: one paragraph on self-supervised pretraining, ViT vs. CNN, frozen vs. fine-tune.
 - ☐ Mean ± std over a few seeds if training is cheap enough
 - ☐ Rudimentary learning curve (e.g. 25 % / 50 % / 100 % of training videos)
 - ☐ Every run logged in `experiments/log.csv`
@@ -77,8 +89,11 @@ All in `04_blinks.ipynb` (one split at a time, `val` until the end).
 
 ## Stage 5 – Evaluation for the report
 
-- ☐ Confusion matrices **train and test separately**, per-class precision/recall, PR curve
-- ☐ Example images per class (variation within class) and typical errors
+All in `03_evaluation.ipynb` (`predict_crops()` in `src/model/predict.py`, `src/evaluation/frame_eval.py`), built along the lecturer's evaluation notebook; tested on the smoke models (meaningless numbers).
+
+- ☑ Code: confusion matrices train / val (/ test) side by side, precision/recall/F1 per class, per species, most confident errors as an image gallery, one-vs-rest PR + ROC curves, calibration with Wilson intervals, mean p(closed) by frame offset from the blink (half-closed frames ±2/±3 never trained)
+- ☐ Run on the final model; test split once (`EVALUATE_TEST = True`)
+- ☐ Example images per class (variation within class) for the report (`contact_sheet()` exists)
 - ☐ Use-case section: annotation cost today, cost of missed vs. false blinks → minimum blink recall/precision/timing tolerance (⏸ needs the researchers' answer)
 
 ## Stage 6 – Report (LaTeX, English, ~15 pages)
@@ -107,7 +122,7 @@ Chapters mapped to the grading grid (`docs/context/grading.md`):
 2. Seeds for mean ± std → single run + stated uncertainty sources
 3. Learning curve
 4. `not_visible` class → restrict evaluation to stretches with a visible face, and say so
-5. Fourth architecture (keep exactly 3)
+5. Architecture runs beyond 3: drop run 3 (EfficientNet-B0) first, then run 4 (frozen MobileNet); keep 1, 2, 5
 6. Event-level evaluation reduced to blink recall/precision only (no timing analysis)
 
 Never cut: test split by video, confusion matrices train/test, ≥ 3 architectures, derived minimum performance, honest discussion.

@@ -74,3 +74,8 @@ def load_annotations(
         issues=tuple(issues),
     )
     return merged, media_map
+
+
+def species_by_video(annotations: BorisAnnotations) -> dict[str, str | None]:
+    """video_id → species, e.g. to label predictions or split results by species."""
+    return {v.video_id: v.species for v in annotations.videos}

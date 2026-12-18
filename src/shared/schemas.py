@@ -324,3 +324,47 @@ class VideoScores(_Frozen):
     @property
     def n_frames(self) -> int:
         return len(self.face_score)
+
+
+# ── Frame-level evaluation ────────────────────────────────────────────────────
+
+
+class CropPrediction(_Frozen):
+    """Model output for one crop (training class or transition frame)."""
+
+    video_id: str
+    frame: NonNegativeInt
+    split: SplitName
+    label: FrameLabel                 # true label; "transition" has no training class
+    species: Species | None = None
+    crop_path: str                    # relative to the crops directory
+    probs: tuple[float, float, float]  # in CLASSES order
+
+    @property
+    def predicted(self) -> TrainClass:
+        return CLASSES[max(range(len(CLASSES)), key=lambda i: self.probs[i])]
+
+    @property
+    def confidence(self) -> float:
+        return max(self.probs)
+
+
+class CalibrationBin(_Frozen):
+    """Predictions with confidence in [low, high): how often were they right?"""
+
+    low: float
+    high: float
+    n: NonNegativeInt
+    mean_confidence: float | None
+    accuracy: float | None
+    ci_low: float | None   # 95 % Wilson interval of the accuracy
+    ci_high: float | None
+
+
+class OffsetRow(_Frozen):
+    """Mean p(closed) of crops at a given frame offset from the annotated blink."""
+
+    offset: int
+    n: NonNegativeInt
+    mean_p_closed: float
+    share_predicted_closed: float

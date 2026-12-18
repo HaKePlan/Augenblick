@@ -148,7 +148,7 @@ class TrainConfig(_Settings):
     pretrained: bool = True
     freeze_backbone: bool = False         # train only the new classifier head
     crop_kind: Literal["eyes", "faces"] = "eyes"
-    img_size: tuple[int, int] = (96, 288)  # (h, w); eye crops are 1:3, faces use (h, h)
+    img_size: tuple[int, int] = (96, 288)  # (h, w); eye crops are 1:3, faces use (h, h); ViTs: multiple of the patch size (DINOv2: 126 × 378)
     epochs: int = Field(default=15, ge=1)
     batch_size: int = Field(default=32, ge=1)
     lr: float = Field(default=3e-4, gt=0)

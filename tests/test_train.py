@@ -5,6 +5,7 @@ import csv
 import cv2
 import numpy as np
 import pytest
+import torch
 
 from src.model.dataset import CropDataset, build_transform, select_records
 from src.model.metrics import frame_metrics
@@ -104,3 +105,28 @@ def test_run_ids_never_collide(tmp_path):
     (tmp_path / first).mkdir()
     second = new_run_id(config, tmp_path)
     assert second != first and second.startswith(first.split("_")[0])
+
+
+def test_frozen_vit_trains_only_the_head():
+    from src.model.train import build_model
+    model = build_model("vit_small_patch14_dinov2", pretrained=False, freeze_backbone=True, img_size=(42, 126))
+    trainable = [n for n, p in model.named_parameters() if p.requires_grad]
+    assert trainable and all(n.startswith("head.") for n in trainable)
+    assert model(torch.zeros(1, 3, 42, 126)).shape == (1, 3)
+
+
+def test_vit_needs_a_patch_multiple():
+    from src.model.train import build_model
+    with pytest.raises(ValueError, match="multiple"):
+        build_model("vit_small_patch14_dinov2", pretrained=False, freeze_backbone=False, img_size=(96, 288))
+
+
+def test_frozen_vit_end_to_end_and_reload(crops, tmp_path):
+    from src.model import load_model
+    root, _ = crops
+    config = TrainConfig(arch="vit_small_patch14_dinov2", pretrained=False, freeze_backbone=True,
+                         epochs=1, batch_size=8, img_size=(42, 126), device="cpu")
+    summary = train(config, crops_dir=root, model_dir=tmp_path / "models",
+                    run_dir=tmp_path / "runs", log_path=tmp_path / "log.csv")
+    model, loaded = load_model(summary.run_id, tmp_path / "models")
+    assert loaded.img_size == (42, 126) and model(torch.zeros(1, 3, 42, 126)).shape == (1, 3)
