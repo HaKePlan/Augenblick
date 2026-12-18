@@ -107,6 +107,14 @@ def read_frames(path: Path, wanted: Iterable[int]) -> Iterator[tuple[int, np.nda
         cap.release()
 
 
+def read_frame(path: Path, frame: int) -> np.ndarray:
+    """One BGR frame, read sequentially (frame-accurate); raises if unreadable."""
+    _, image = next(read_frames(path, [frame]))
+    if image is None:
+        raise ValueError(f"cannot read frame {frame} of {path}")
+    return image
+
+
 def video_fps(path: Path) -> float:
     cap = cv2.VideoCapture(str(path))
     try:

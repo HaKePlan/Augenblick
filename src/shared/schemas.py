@@ -5,7 +5,7 @@ crosses a function boundary. Add new models here, not as ad-hoc dicts.
 All models are frozen (immutable).
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
@@ -368,3 +368,24 @@ class OffsetRow(_Frozen):
     n: NonNegativeInt
     mean_p_closed: float
     share_predicted_closed: float
+
+
+# ── HSV extraction (report figure) ────────────────────────────────────────────
+
+
+class HsvRegion(_Frozen):
+    """One connected foreground region (in the downscaled image)."""
+
+    area: NonNegativeInt
+    box: tuple[int, int, int, int]   # x1, y1, x2, y2
+
+
+class HsvResult(BaseModel):
+    """Intermediate images of the HSV extraction, for plotting (RGB / boolean masks)."""
+
+    model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
+
+    image: Any       # np.ndarray, downscaled RGB with blanked borders
+    mask: Any        # np.ndarray bool, after thresholding
+    morphed: Any     # np.ndarray bool, after erosion + dilation
+    regions: tuple[HsvRegion, ...]   # kept regions (≥ min_pixels), largest first

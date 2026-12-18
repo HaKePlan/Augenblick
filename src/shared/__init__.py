@@ -7,6 +7,7 @@ from src.shared.config import (
     MODEL_DIR,
     ROOT,
     RAW_DIR,
+    REPORT_FIGURES_DIR,
     RUN_DIR,
     VIDEO_DIR,
     BLINKS_DIR,
@@ -23,12 +24,15 @@ from src.shared.config import (
     FRAMES_DIR,
     CropConfig,
     FrameConfig,
+    HsvConfig,
 )
 from src.shared.schemas import (
     CLASSES,
     BorisAnnotations,
     CalibrationBin,
     CropPrediction,
+    HsvRegion,
+    HsvResult,
     OffsetRow,
     ClassMetrics,
     CropKind,
@@ -62,6 +66,10 @@ from src.shared.schemas import (
 )
 
 __all__ = [
+    "REPORT_FIGURES_DIR",
+    "HsvConfig",
+    "HsvRegion",
+    "HsvResult",
     "CalibrationBin",
     "CropPrediction",
     "OffsetRow",

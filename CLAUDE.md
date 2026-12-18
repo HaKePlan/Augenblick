@@ -48,7 +48,7 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
   - `giraffenpuzzle-training.ipynb` (and the `-mit-und-ohne-baumstruktur` variant): Keras training. Use its `make_model()` as the "course baseline" architecture in the comparison. Do **not** reuse its random stratified split (we split by individual/video), and question its `RandomRotation(0.5)` augmentation for faces.
   - `giraffenpuzzle-objektextraktion.ipynb`: HSV threshold + morphology extraction. Only needed to show on 1–2 gorilla frames that it fails (grading requirement when skipping extraction). Its helper module comes from the Kaggle dataset `toedtlifhsg/object-extraction`, which is not downloaded.
 - `report/`: LaTeX report (memoir layout taken over from the master thesis, `../bfh-math/vorstudie/latex`). Build with `latexmk` inside `report/`.
-- `notebooks/`: **the way the pipeline is run** (`01_data`, `02_training`, `03_evaluation`). Thin drivers over `src/`; each has one configuration cell where every setting is written out.
+- `notebooks/`: **the way the pipeline is run** (`01_data`, `02_training`, `03_evaluation` frame level, `04_blinks` whole videos → blinks, `05_report_figures` → `report/figures/` (JPEG, in git); `06_demo` planned). Thin drivers over `src/`; each has one configuration cell where every setting is written out.
 - `src/`: all pipeline code (no CLI). `tests/`: pytest.
 - `data/raw/videos/`, `data/raw/annotations/`: the research videos, BORIS exports and `.boris` projects (gitignored). Everything derived (split, frame list, crops) also lives under `data/`.
 - `experiments/log.csv`: one row per training run (config + metrics).

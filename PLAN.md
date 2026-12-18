@@ -46,8 +46,8 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 - ☐ Compare per species in evaluation (orangutans expected worse); possibly one experiment trained on chimps only
 - ⏸ Some `not_visible` frames show a normal face with open eyes (e.g. Lazima_TestMobali10 f43). Ask researchers what exactly `0.2` means (head turned? gaze away from screen? eyes not judgeable?)
 - ◐ Face/eye crop: PrimateFace chosen (test above); eye region = eye landmarks + margin. Still to build into the pipeline
-- ☐ Show why HSV object extraction fails on this data (one figure, for the report)
-- ☐ Contact sheets per class; skim and fix obvious label problems
+- ☑ Show why HSV object extraction fails (`05_report_figures.ipynb`, `src/data/hsv_extraction.py`, same steps and parameters as the lecturer's notebook): chimp: "dark" (V<70) mostly picks the dark door frame; the animal comes out as one body blob, no eyes. Orangutan: after blanking the black side bars (fc=0.13), the wire mesh cuts the animal into 7–18 regions; the largest is never the face, and saturation picks the green stimulus reflection. Figures `report/figures/hsv_*.jpg`; pipeline figures (frame → face → eye crop) `pipeline_*.jpg`
+- ◐ Contact sheets per class: report figures done (`contact_eyes.jpg`, `contact_faces.jpg`, train crops); still to do on the full data: skim and fix obvious label problems
 - ☐ Decide on a third class `not_visible` (face turned away / occluded), based on what the sample looks like
 
 ## Stage 3 – Frame classifier (graded core)
@@ -88,6 +88,35 @@ All in `04_blinks.ipynb` (one split at a time, `val` until the end).
 - ☐ Results per species; blink rate per video
 - ☐ Test split once, at the end
 
+### Stage 4b – Demo video for the researchers (decided 18.12.)
+
+Goal: the researchers don't follow the architecture or the code. A video where they *see* the lid close, the p(closed) curve jump and the detected blink line up with their own BORIS mark makes the tool understandable and trustworthy ("proof" instead of black magic). Also usable as a figure source and for the final presentation.
+
+Layout per output frame (drawn with **OpenCV**, not matplotlib: per-frame matplotlib takes hours):
+- **Left, large:** original video frame (downscaled, e.g. 1280×720) with face box (blue) and eye box (yellow); time `t = 12.48 s` and frame number.
+- **Right, top:** the eye crop enlarged (≈ ×3), titled "what the model sees".
+- **Right, below:** three horizontal bars p(open), p(closed), p(not_visible) for the current frame.
+- **Bottom strip:** p(closed) over a window of ±4 s that scrolls with the video; vertical "now" cursor in the middle; threshold as dashed line; grey background = no usable face; orange background = BORIS "not visible" (`0.2`). Two tick rows under the curve: **BORIS blinks** and **model blinks**.
+- **Event label**, shown for ≈ 0.5 s around each blink: green "BLINK – found" (matched), orange "BLINK – missed" (BORIS only), red "false alarm" (model only). Matching = the same one-to-one matching as the event evaluation (`evaluate_events()`, same tolerance).
+- Small legend/caption in plain words (no ML jargon): what the curve, the ticks and the colours mean.
+
+Two outputs per video:
+1. **Full video**, real speed, overlay on every frame: shows it runs on a whole recording, not on picked frames.
+2. **Highlight reel**, ¼ speed (configurable): ≈ 1 s around each of N found blinks (e.g. 10) plus **all** misses and false alarms, each clip with a title card ("found 3/10", "missed 1/4", …). Blinks last 100–300 ms and are hard to see at real speed. Errors are shown deliberately: honest about where it fails (mesh, looking down, reflections) builds trust.
+
+Implementation (follows the code conventions):
+- ☐ `DemoConfig` (frozen, in `src/shared/config.py`): `window_s=4.0`, `slowmo_factor=0.25`, `n_found_clips=10`, `clip_pad_s=0.5`, `label_s=0.5`, `out_width=1920`, `crop_zoom=3`, `codec`. `DEMO_DIR = ROOT / "outputs" / "demo"` (gitignored).
+- ☐ `infer.py` / `VideoScores`: also store the **face box and eye box** per frame (or per detection frame + stride). Today only probabilities are saved, so the demo can't draw boxes. Needs a re-run of inference on the scored videos (sample only now, cheap).
+- ☐ `src/evaluation/demo.py`: `render_demo(video_path, scores, annotations, detected, blink_config, eval_config, demo_config, out_path)` and `render_highlights(...)`. Reads the cached scores; does **not** run PrimateFace or the classifier again; only re-reads the video for the images. Resumable: skip existing output unless `force=True`.
+- ☐ `notebooks/06_demo.ipynb`: configuration cell (model run, video ids, `DemoConfig`), calls the two functions, shows one still frame inline as a preview.
+- ☐ H.264 output so QuickTime/Keynote/PowerPoint play it: write with OpenCV, then re-encode with `ffmpeg` (`brew install ffmpeg`, see stage 0); fall back to `mp4v` if ffmpeg is missing.
+- ☐ Tests: layout helpers (time → x position in the strip, label colour from match status) and one tiny synthetic video end to end.
+
+Rules for what is shown to the researchers:
+- Only with a model trained on the full data; with smoke models the demo is only for building/checking the tool.
+- **Never a training video** (the model has seen those frames → looks better than the truth). Validation video before the final evaluation; test video only after the test split has been evaluated once.
+- The researchers' own data, shown to them: no data-protection issue. Do not put the videos anywhere online.
+
 ## Stage 5 – Evaluation for the report
 
 All in `03_evaluation.ipynb` (`predict_crops()` in `src/model/predict.py`, `src/evaluation/frame_eval.py`), built along the lecturer's evaluation notebook; tested on the smoke models (meaningless numbers).
@@ -120,11 +149,12 @@ Chapters mapped to the grading grid (`docs/context/grading.md`):
 ## Cut lines (drop in this order if time runs short)
 
 1. Stage 7 extras
-2. Seeds for mean ± std → single run + stated uncertainty sources
-3. Learning curve
-4. `not_visible` class → restrict evaluation to stretches with a visible face, and say so
-5. Architecture runs beyond 3: drop run 3 (EfficientNet-B0) first, then run 4 (frozen MobileNet); keep 1, 2, 5
-6. Event-level evaluation reduced to blink recall/precision only (no timing analysis)
+2. Demo video (4b): keep only the highlight reel, drop the full-length version
+3. Seeds for mean ± std → single run + stated uncertainty sources
+4. Learning curve
+5. `not_visible` class → restrict evaluation to stretches with a visible face, and say so
+6. Architecture runs beyond 3: drop run 3 (EfficientNet-B0) first, then run 4 (frozen MobileNet); keep 1, 2, 5
+7. Event-level evaluation reduced to blink recall/precision only (no timing analysis)
 
 Never cut: test split by video, confusion matrices train/test, ≥ 3 architectures, derived minimum performance, honest discussion.
 
