@@ -14,8 +14,9 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 
 ## Data situation (as of 17.12.2026)
 
-- **First sample received** (now in `data/raw/`, 895 MB): 10 videos, the chimpanzee export + `.boris` project, and the orangutan export (17.12., `.boris` project still requested). Chimps: 432 observations, 5 animals (Kume, Lazima, Obaye, Obuasi, Ponima), 573 blinks; 4 of the videos are annotated chimps. **Orangutans:** 193 observations, 2 animals (Bagus, Maja), 867 blinks, same ethogram; the 6 `Bagus_…`/`MajaNew_…` sample videos belong to them. Most videos arrive next week. Details: `docs/context/annotation-format.md`.
+- **First sample received** (now in `data/raw/`, 895 MB): 10 videos, the chimpanzee export + `.boris` project, and the orangutan export + `.boris` project. Chimps: 432 observations, 5 animals (Kume, Lazima, Obaye, Obuasi, Ponima), 573 blinks; 4 of the videos are annotated chimps. **Orangutans:** 193 observations, 2 animals (Bagus, Maja), 867 blinks, same ethogram; the 6 `Bagus_…`/`MajaNew_…` sample videos belong to them. Most videos arrive next week. Details: `docs/context/annotation-format.md`.
 - **The real ethogram differs from the old assumption:** `0.1` = blink, **`0.2` = eyes NOT VISIBLE** (not "eyes closed"), `0.3` = eyes closed (unused), `0.4` = stimulus on. 25 fps, 1920×1080.
+- Both species are loaded together: one `AnnotationSource` (export + `.boris` + species) per species in `01_data.ipynb`. Orangutans sit behind wire mesh + glass (bars across the eyes, stimulus reflections), so their crops are harder than the chimps'.
 - Setup: the chimp drinks from a juice tube behind glass while watching a stimulus; face mostly frontal, both eyes ≈ 300 px wide at full resolution. The pale eyelid contrasts with the dark eye, so closed eyes are visible. Hard case: looking down vs. eyes closed.
 - **Full dataset later:** handed over physically (drive), very large. It is **not sent over the internet**. Everything must therefore run where the data is (Mac or a server in the student's home network) and be scripted per video so it scales.
 - Video file names should match the BORIS `Observation id`.

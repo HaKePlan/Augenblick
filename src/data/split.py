@@ -212,9 +212,11 @@ def summarise(table: SplitTable, annotations: BorisAnnotations) -> str:
             rows[key]["blinks"] += blinks[a.video_id]
 
     splits: tuple[SplitName, ...] = ("train", "val", "test")
-    subjects = sorted({a.subject for a in table.assignments}) + ["ALL"]
-    lines = [f"{'subject':10s}" + "".join(f"{s:>24s}" for s in splits),
-             f"{'':10s}" + "".join(f"{'sess/clips/blinks':>24s}" for _ in splits)]
+    species_of = {v.subject: v.species for v in annotations.videos}
+    subjects = sorted({a.subject for a in table.assignments},
+                      key=lambda s: (species_of.get(s) or "", s)) + ["ALL"]
+    lines = [f"{'subject':17s}" + "".join(f"{s:>24s}" for s in splits),
+             f"{'':17s}" + "".join(f"{'sess/clips/blinks':>24s}" for _ in splits)]
     warnings = []
     for subject in subjects:
         cells = []
@@ -226,7 +228,8 @@ def summarise(table: SplitTable, annotations: BorisAnnotations) -> str:
                     warnings.append(f"{subject} has no session in {split}")
             else:
                 cells.append(f"{len(r['sessions']):>10d} /{r['clips']:>5d} /{r['blinks']:>5d}")
-        lines.append(f"{subject:10s}" + "".join(cells))
+        species = (species_of.get(subject) or "")[:5]
+        lines.append(f"{subject:10s}{species:>6s} " + "".join(cells))
     if table.undated:
         warnings.append(f"{len(table.undated)} observations without a date (own session each)")
     lines += [f"WARNING: {w}" for w in warnings]

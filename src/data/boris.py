@@ -31,6 +31,7 @@ from src.shared import (
     EyeEvent,
     LabelConfig,
     LoadIssue,
+    Species,
     VideoInfo,
 )
 
@@ -191,7 +192,9 @@ def _load_sheet(
     return events, list(videos.values()), issues
 
 
-def load_boris_export(path: Path, labels: LabelConfig | None = None) -> BorisAnnotations:
+def load_boris_export(
+    path: Path, labels: LabelConfig | None = None, species: Species | None = None
+) -> BorisAnnotations:
     """Load blinks, not-visible and eyes-closed periods from all sheets of a BORIS export.
 
     Events are sorted by video and start time. Other behaviours are ignored.
@@ -205,7 +208,7 @@ def load_boris_export(path: Path, labels: LabelConfig | None = None) -> BorisAnn
     for sheet, df in sheets.items():
         sheet_events, sheet_videos, sheet_issues = _load_sheet(df, sheet, labels)
         events += sheet_events
-        videos += sheet_videos
+        videos += [v.model_copy(update={"species": species}) for v in sheet_videos]
         issues += sheet_issues
 
     duplicates = [v for v, n in Counter(v.video_id for v in videos).items() if n > 1]

@@ -14,6 +14,7 @@ from src.shared.config import (
     SplitConfig,
     SPLITS_FILE,
     TrainConfig,
+    AnnotationSource,
     CROPS_DIR,
     FRAMES_DIR,
     CropConfig,
@@ -53,6 +54,7 @@ from src.shared.schemas import (
 )
 
 __all__ = [
+    "AnnotationSource",
     "CLASSES",
     "ClassMetrics",
     "CropKind",

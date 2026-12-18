@@ -58,6 +58,7 @@ class VideoInfo(_Frozen):
     video_id: str = Field(min_length=1)
     subject: str = Field(min_length=1)
     sheet: str
+    species: Species | None = None
     media_duration_s: NonNegativeSeconds | None = None
     fps: Annotated[float, Field(gt=0)] | None = None
     description: str = ""  # free-text note, e.g. "Camera bad positioned"

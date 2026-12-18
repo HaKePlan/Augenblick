@@ -48,6 +48,17 @@ class _Settings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
+# ── Annotation sources ────────────────────────────────────────────────────────
+
+
+class AnnotationSource(_Settings):
+    """One BORIS export with its project file, for one species."""
+
+    export: Path    # BORIS Excel export (*_DataExport.xlsx)
+    project: Path   # BORIS project (*.boris): video file names and recording dates
+    species: Literal["orangutan", "chimpanzee"]
+
+
 # ── Label conventions ─────────────────────────────────────────────────────────
 
 

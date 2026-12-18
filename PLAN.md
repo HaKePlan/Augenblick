@@ -20,14 +20,15 @@ Legend: ☐ open · ◐ in progress · ☑ done · ⏸ waiting on someone else
 First findings (17.12., see `docs/context/annotation-format.md`): 25 fps, 1080p; ethogram `0.2` = not visible (not closed!); only 4 of 10 videos annotated; export covers 432 observations. One blink checked by eye: lid closed from frame −1 to ≥ +3 around the marked frame.
 
 - ☑ Code fixed to the real ethogram (`0.2` = `not_visible`, `0.3` = `eyes_closed`, 25 fps) and video ↔ observation matching via the `.boris` file (`src/data/boris_project.py`)
-- ⏸ Ask researchers: annotations for the `Bagus_…`/`MajaNew_…` videos? The videos for the other 428 observations? Species of Bagus and Maja?
+- ☑ Orangutans added (17.12.): own export + `.boris` (193 observations, Bagus + Maja, 867 blinks). Both species load together via `load_annotations(SOURCES)`, each video carries its species; observation ids must be unique across sources
+- ⏸ Ask researchers: the videos for the other observations
 
 - ☑ Data lives in `data/raw/videos/` and `data/raw/annotations/` (gitignored); a notebook can point elsewhere explicitly
 - ☐ `ffprobe` every video: fps (expect 30, check for variable frame rate), resolution, duration, codec
-- ☐ Load BORIS export; match `Observation id` ↔ video file names; report mismatches
+- ☑ Load BORIS export; match `Observation id` ↔ video file names; report mismatches
 - ☐ Statistics: blinks per video and species, eyes-closed durations, gaps between blinks
 - ☐ Look at labelled blink frames: is the marked frame really closed? Systematic key-press delay (offset)? Bursts of many "blinks" within < 1 s?
-- ☑ **Test split fixed** (`make_split()` in `01_data.ipynb`, writes `data/splits.json`): by recording session (animal + date, 67 sessions), per animal balanced on blinks. Result: train 42 sessions / 368 blinks, val 15 / 107, test 10 / 98; every animal in every split. None of the 4 sample videos is in test. Re-running may only add; changes need `force=True`
+- ☑ **Test split fixed** (`make_split()` in `01_data.ipynb`, writes `data/splits.json`): by recording session (animal + date, 67 sessions), per animal balanced on blinks. Result: train 42 sessions / 368 blinks, val 15 / 107, test 10 / 98; every animal in every split. None of the 4 sample videos is in test. Re-running may only add; changes need `force=True`. **Extended with the orangutans** (chimp assignments unchanged): now 85 sessions, train 54 / 922 blinks, val 17 / 281, test 14 / 237. One orangutan sample video (`Bagus_MobaliH1-12`) is in **test**: its crops exist but must not be looked at
 - ☐ Extra experiment later: hold out one whole animal
 
 ## Stage 2 – Image dataset
@@ -41,6 +42,8 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 
 
 - ☑ Frame extraction + crops (`run_extraction()` in `01_data.ipynb`): frame list (`src/data/frames.py`: closed = blink ±1, transition = ±2/±3 for inspection only, open ≥ 0.5 s from blinks, not_visible from `0.2` periods; ≈ 9,100 frames planned for the full export) → PrimateFace → eye crop (384×128, both eyes) + face crop (256²) per frame, resumable per video. Sample run: 96 frames from 4 videos in 18 s; face found on all open/closed/transition frames, on 12 of 22 not-visible frames
+- ☑ Orangutan sample (6 videos, 382 frames): face found on 195 of 208 open/closed frames. Eye boxes sit right on clear frames, and open vs. closed is visible by eye (Bagus f150 vs. f257). But the setting is harder than for the chimps: **wire mesh in front of the face** (bars cross the eyes), reflections on the glass (the green stimulus screen sometimes covers the face, e.g. MajaNew_TestMobali18, where 12 of 30 closed frames have no face), darker faces (Maja). Bad crops come with low `eye_confidence`: ≥ 0.5 keeps 158 of 195 orangutan crops (chimps: 46 of 46) → use `min_eye_confidence` ≈ 0.5 in training and compare against 0
+- ☐ Compare per species in evaluation (orangutans expected worse); possibly one experiment trained on chimps only
 - ⏸ Some `not_visible` frames show a normal face with open eyes (e.g. Lazima_TestMobali10 f43). Ask researchers what exactly `0.2` means (head turned? gaze away from screen? eyes not judgeable?)
 - ◐ Face/eye crop: PrimateFace chosen (test above); eye region = eye landmarks + margin. Still to build into the pipeline
 - ☐ Show why HSV object extraction fails on this data (one figure, for the report)
@@ -113,5 +116,4 @@ Never cut: test split by video, confusion matrices train/test, ≥ 3 architectur
 ## Open points
 
 - Researchers: tolerance/error costs; may crops go to BFH servers?
-- Number of individuals per species in the sample
-- GitHub: private or public?
+- GitHub: public (not created yet)
