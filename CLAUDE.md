@@ -1,4 +1,6 @@
-# BFH DSCI semester project: great-ape blink detection
+# Augenblick: BFH DSCI semester project on great-ape blink detection
+
+**Project name: Augenblick** (chosen 18.12.): German for "moment", literally "eye-glance"; the existentialist *Augenblick* (Kierkegaard, Nietzsche, Heidegger). It fits both halves of the task: is the eye closed, and *when*.
 
 Semester project (Semesterarbeit) for the module **DSCI – Data Science** (MSc Wirtschaftsinformatik, BFH, HS26, Monday class, lecturer Dr. Beat Tödtli).
 Student: Severin Clauss.

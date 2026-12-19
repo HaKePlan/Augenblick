@@ -1,4 +1,4 @@
-# PLAN: great-ape blink detection
+# PLAN: Augenblick (great-ape blink detection)
 
 No dates: stages in priority order. A **rough complete version** (stages 1–6) comes first; later work improves it rather than being required for it. Hard limit: Moodle upload 31.12.2026, 23:59.
 
@@ -8,7 +8,7 @@ Legend: ☐ open · ◐ in progress · ☑ done · ⏸ waiting on someone else
 
 - ☑ Plan discussed; `CLAUDE.md` and `docs/context/` updated (species, data situation, decisions)
 - ☑ Repo skeleton, `.gitignore`, venv, LaTeX report skeleton
-- ☐ GitHub repo (private recommended: course material and research context)
+- ◐ GitHub repo: remote `origin` = https://github.com/HaKePlan/Augenblick.git (added 18.12., first push by Severin); README rewritten for it. Check before going public: report figures show frames from the research videos
 - ☐ Install `ffmpeg`/`ffprobe` (`brew install ffmpeg`)
 - ☑ BORIS loader against the documented format (`src/data/boris.py`; summary: `annotation_summary()`). Adjust when the real file arrives
 - ☑ Event evaluation (`src/evaluation/events.py`): one-to-one matching within ± tolerance (default 0.1 s, placeholder), recall, precision, F1, signed timing error; tested with synthetic data
