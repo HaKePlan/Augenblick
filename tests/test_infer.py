@@ -48,6 +48,8 @@ def test_stride_reuses_detections_and_resume_skips(video, tmp_path):  # noqa: F8
     probs = list(zip(scores.p_open[10:], scores.p_closed[10:], scores.p_not_visible[10:]))
     assert all(abs(sum(p) - 1) < 1e-3 for p in probs)
     assert scores.p_closed[0] is None
+    assert scores.has_boxes and scores.eye_box[0] is None
+    assert scores.face_box[10] == (10.0, 5.0, 54.0, 45.0) and scores.eye_box[10] is not None
 
     class Exploding:
         def __call__(self, image):

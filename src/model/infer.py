@@ -86,6 +86,8 @@ def score_video(
     transform = build_transform(input_size(train_config), train=False)
     face_score: list[float | None] = []
     probs: list[list[float] | None] = []
+    face_boxes: list[tuple[float, float, float, float] | None] = []
+    eye_boxes: list[tuple[float, float, float, float] | None] = []
     batch: list[tuple[int, torch.Tensor]] = []
 
     @torch.no_grad()
@@ -121,8 +123,12 @@ def score_video(
                     crop = None
             if crop is None:
                 face_score.append(None)
+                face_boxes.append(None)
+                eye_boxes.append(None)
             else:
                 face_score.append(round(current.score, 4))
+                face_boxes.append(tuple(round(v, 1) for v in current.box))
+                eye_boxes.append(tuple(round(v, 1) for v in eye_box(current.eye_points, crop_config)))
                 batch.append((index, transform(crop)))
                 if len(batch) >= infer_config.batch_size:
                     flush()
@@ -137,6 +143,8 @@ def score_video(
         for _ in range(expected - index):   # keep the time axis complete
             face_score.append(None)
             probs.append(None)
+            face_boxes.append(None)
+            eye_boxes.append(None)
     column = {name: tuple(p[i] if p else None for p in probs) for i, name in enumerate(CLASSES)}
     return VideoScores(
         video_id=video_id,
@@ -147,6 +155,8 @@ def score_video(
         crop_config=crop_config,
         expected_frames=expected,
         face_score=tuple(face_score),
+        face_box=tuple(face_boxes),
+        eye_box=tuple(eye_boxes),
         p_open=column["open"],
         p_closed=column["closed"],
         p_not_visible=column["not_visible"],
@@ -186,7 +196,8 @@ def run_inference(
         old = load_scores(run_id, video_id, scores_dir)
         if (old and old.stride == infer_config.stride
                 and old.min_eye_confidence == infer_config.min_eye_confidence
-                and same_crops(old.crop_config, crop_config)):
+                and same_crops(old.crop_config, crop_config)
+                and old.has_boxes):     # older score files lack the boxes the demo needs
             results[video_id] = old
         else:
             todo.append(video_id)

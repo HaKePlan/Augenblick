@@ -11,6 +11,8 @@ from src.shared.config import (
     RUN_DIR,
     VIDEO_DIR,
     BLINKS_DIR,
+    DEMO_DIR,
+    DemoConfig,
     SCORES_DIR,
     BlinkConfig,
     EvalConfig,
@@ -63,9 +65,13 @@ from src.shared.schemas import (
     VideoMatch,
     VideoMatchReport,
     VideoScores,
+    DemoEvent,
 )
 
 __all__ = [
+    "DEMO_DIR",
+    "DemoConfig",
+    "DemoEvent",
     "REPORT_FIGURES_DIR",
     "HsvConfig",
     "HsvRegion",

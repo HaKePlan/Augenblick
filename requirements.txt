@@ -21,6 +21,7 @@ six
 
 # Video / images
 opencv-python>=4.10
+imageio-ffmpeg>=0.5     # bundled ffmpeg binary: re-encodes the demo videos to compact H.264
 
 # Annotations (BORIS Excel export)
 pandas>=2.2

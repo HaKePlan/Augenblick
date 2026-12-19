@@ -105,12 +105,12 @@ Two outputs per video:
 2. **Highlight reel**, ¼ speed (configurable): ≈ 1 s around each of N found blinks (e.g. 10) plus **all** misses and false alarms, each clip with a title card ("found 3/10", "missed 1/4", …). Blinks last 100–300 ms and are hard to see at real speed. Errors are shown deliberately: honest about where it fails (mesh, looking down, reflections) builds trust.
 
 Implementation (follows the code conventions):
-- ☐ `DemoConfig` (frozen, in `src/shared/config.py`): `window_s=4.0`, `slowmo_factor=0.25`, `n_found_clips=10`, `clip_pad_s=0.5`, `label_s=0.5`, `out_width=1920`, `crop_zoom=3`, `codec`. `DEMO_DIR = ROOT / "outputs" / "demo"` (gitignored).
-- ☐ `infer.py` / `VideoScores`: also store the **face box and eye box** per frame (or per detection frame + stride). Today only probabilities are saved, so the demo can't draw boxes. Needs a re-run of inference on the scored videos (sample only now, cheap).
-- ☐ `src/evaluation/demo.py`: `render_demo(video_path, scores, annotations, detected, blink_config, eval_config, demo_config, out_path)` and `render_highlights(...)`. Reads the cached scores; does **not** run PrimateFace or the classifier again; only re-reads the video for the images. Resumable: skip existing output unless `force=True`.
-- ☐ `notebooks/06_demo.ipynb`: configuration cell (model run, video ids, `DemoConfig`), calls the two functions, shows one still frame inline as a preview.
-- ☐ H.264 output so QuickTime/Keynote/PowerPoint play it: write with OpenCV, then re-encode with `ffmpeg` (`brew install ffmpeg`, see stage 0); fall back to `mp4v` if ffmpeg is missing.
-- ☐ Tests: layout helpers (time → x position in the strip, label colour from match status) and one tiny synthetic video end to end.
+- ☑ `DemoConfig` (frozen, in `src/shared/config.py`): `window_s=4.0`, `slowmo_factor=0.25`, `n_found_clips=10`, `clip_pad_s=0.5`, `label_s=0.5`, `title_s=1.5`, `out_width=1920`. Built 18.12. without `crop_zoom` (the eye crop is shown at a fixed 600 × 200, ≈ ×3 of how it appears in the frame) and without `codec` (fixed, see below). `DEMO_DIR = ROOT / "outputs" / "demo"` (gitignored).
+- ☑ `infer.py` / `VideoScores`: also store the **face box and eye box** per frame (or per detection frame + stride). Today only probabilities are saved, so the demo can't draw boxes. Needs a re-run of inference on the scored videos (sample only now, cheap).
+- ☑ `src/evaluation/demo.py`: `render_demo(video_path, scores, annotations, detected, blink_config, eval_config, demo_config, out_path)` and `render_highlights(...)`. Reads the cached scores; does **not** run PrimateFace or the classifier again; only re-reads the video for the images. Resumable: skip existing output unless `force=True`.
+- ☑ `notebooks/06_demo.ipynb`: configuration cell (model run, video ids, `DemoConfig`), calls the two functions, shows one still frame inline as a preview.
+- ☑ H.264 output so QuickTime/Keynote/PowerPoint play it: OpenCV writes a temporary file (`avc1`, `mp4v` as fallback), then the ffmpeg bundled in the pip package `imageio-ffmpeg` re-encodes it (libx264, `DemoConfig.crf=23`). Needed because OpenCV's encoder ignores quality settings: ≈ 200 MB per minute of 1080p (first smoke run: 2 GB for 5 videos). No Homebrew needed; works on the home server too.
+- ☑ Tests: layout helpers (time → x position in the strip, label colour from match status) and one tiny synthetic video end to end.
 
 Rules for what is shown to the researchers:
 - Only with a model trained on the full data; with smoke models the demo is only for building/checking the tool.

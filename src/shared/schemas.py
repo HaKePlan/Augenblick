@@ -313,13 +313,23 @@ class VideoScores(_Frozen):
     p_open: tuple[float | None, ...]
     p_closed: tuple[float | None, ...]
     p_not_visible: tuple[float | None, ...]
+    # Boxes used for each frame (x1, y1, x2, y2 in the full frame), for the demo
+    # video; empty in score files written before they were added.
+    face_box: tuple[tuple[float, float, float, float] | None, ...] = ()
+    eye_box: tuple[tuple[float, float, float, float] | None, ...] = ()
 
     @model_validator(mode="after")
     def _same_length(self) -> "VideoScores":
         n = len(self.face_score)
         if any(len(c) != n for c in (self.p_open, self.p_closed, self.p_not_visible)):
             raise ValueError("all score columns must have one entry per frame")
+        if any(len(c) not in (0, n) for c in (self.face_box, self.eye_box)):
+            raise ValueError("box columns must be empty or have one entry per frame")
         return self
+
+    @property
+    def has_boxes(self) -> bool:
+        return len(self.eye_box) == self.n_frames
 
     @property
     def n_frames(self) -> int:
@@ -389,3 +399,23 @@ class HsvResult(BaseModel):
     mask: Any        # np.ndarray bool, after thresholding
     morphed: Any     # np.ndarray bool, after erosion + dilation
     regions: tuple[HsvRegion, ...]   # kept regions (≥ min_pixels), largest first
+
+
+# ── Demo video ────────────────────────────────────────────────────────────────
+
+
+DemoStatus = Literal["found", "missed", "false_alarm", "not_scored"]
+
+
+class DemoEvent(_Frozen):
+    """One blink shown in the demo, classified like in the event evaluation.
+
+    found: BORIS blink with a model blink within the tolerance (partner_s = model time);
+    missed: BORIS blink without one; false_alarm: model blink without a BORIS blink;
+    not_scored: inside an annotated "not visible" period (not evaluated).
+    """
+
+    time_s: float
+    source: Literal["boris", "model"]
+    status: DemoStatus
+    partner_s: float | None = None
