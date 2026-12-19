@@ -8,11 +8,11 @@ Legend: ☐ open · ◐ in progress · ☑ done · ⏸ waiting on someone else
 
 - ☑ Plan discussed; `CLAUDE.md` and `docs/context/` updated (species, data situation, decisions)
 - ☑ Repo skeleton, `.gitignore`, venv, LaTeX report skeleton
-- ◐ GitHub repo: remote `origin` = https://github.com/HaKePlan/Augenblick.git (added 18.12., first push by Severin); README rewritten for it. Check before going public: report figures show frames from the research videos
-- ☐ Install `ffmpeg`/`ffprobe` (`brew install ffmpeg`)
+- ☑ GitHub repo: public, remote `origin` = https://github.com/HaKePlan/Augenblick.git; README rewritten for it. Report figures with frames from the research videos may be in git (decided 18.12.); videos, crops, weights and demo videos never
+- ☑ ffmpeg: not installed system-wide; the pip package `imageio-ffmpeg` bundles one (used by the demo re-encode, usable for the video check)
 - ☑ BORIS loader against the documented format (`src/data/boris.py`; summary: `annotation_summary()`). Adjust when the real file arrives
 - ☑ Event evaluation (`src/evaluation/events.py`): one-to-one matching within ± tolerance (default 0.1 s, placeholder), recall, precision, F1, signed timing error; tested with synthetic data
-- ☐ Search for existing pretrained primate/chimpanzee/orangutan face detectors (could solve the crop step)
+- ☑ Search for existing pretrained primate face detectors → PrimateFace (stage 2)
 - ⏸ Researchers' answer: acceptable timing tolerance and error rates, cost of missed vs. false blinks
 
 ## Stage 1 – Data in (needs sample videos)
@@ -24,7 +24,8 @@ First findings (17.12., see `docs/context/annotation-format.md`): 25 fps, 1080p;
 - ⏸ Ask researchers: the videos for the other observations
 
 - ☑ Data lives in `data/raw/videos/` and `data/raw/annotations/` (gitignored); a notebook can point elsewhere explicitly
-- ☐ `ffprobe` every video: fps (expect 30, check for variable frame rate), resolution, duration, codec
+- ☐ **On arrival of the full data:** check every video against the export before extraction: fps (expect 25, check for variable frame rate), resolution, frame count vs. BORIS media duration (time → frame alignment). A function in `src/data/` + a cell in `01_data.ipynb`
+- ☐ **On arrival of the full data:** `boris_project.find_videos` only looks at the top folder (`iterdir`); make it recursive (the drive probably has per-animal folders) and warn on duplicate file names
 - ☑ Load BORIS export; match `Observation id` ↔ video file names; report mismatches
 - ☐ Statistics: blinks per video and species, eyes-closed durations, gaps between blinks
 - ☐ Look at labelled blink frames: is the marked frame really closed? Systematic key-press delay (offset)? Bursts of many "blinks" within < 1 s?
@@ -37,22 +38,22 @@ PrimateFace feasibility test (17.12., 357 frames from the 4 annotated videos; sc
 - Face detector (RF-DETR): face found in **100 %** of visible and blink frames (median score 0.84, face ≈ 226 px wide); also "finds" a face in 68 % of not-visible frames, but with lower score (0.48).
 - 68 landmarks: eye outlines sit correctly on the eyes in visible frames → **eye crop from landmarks works**. In not-visible frames the crops are garbage → train a `not_visible` class on them.
 - Eye aspect ratio from landmarks does **not** follow the blink (0.31 → 0.29 at the blink frame): the landmark model doesn't model lid closure. No training-free baseline → our own classifier is needed (good argument for the report).
-- Speed: 5 frames/s on the Mac GPU (detector + landmarks) → whole-video inference over all frames takes hours; fine for training data, needs a cheaper path (e.g. detector every n-th frame) for full videos.
+- Speed: 5 frames/s on the Mac GPU (detector + landmarks) → whole-video inference over all frames takes hours; fine for training data; for full videos solved by running it on every 5th frame only (stage 4).
 - Environment: works on Python 3.12 with `mmcv-lite<2.2`, `mmdet`/`mmpose` without deps, `setuptools<81`; not on 3.14 (`xtcocotools` won't build). Now the project venv (`./setup_env.sh`).
 
 
 - ☑ Frame extraction + crops (`run_extraction()` in `01_data.ipynb`): frame list (`src/data/frames.py`: closed = blink ±1, transition = ±2/±3 for inspection only, open ≥ 0.5 s from blinks, not_visible from `0.2` periods; ≈ 9,100 frames planned for the full export) → PrimateFace → eye crop (384×128, both eyes) + face crop (256²) per frame, resumable per video. Sample run: 96 frames from 4 videos in 18 s; face found on all open/closed/transition frames, on 12 of 22 not-visible frames
 - ☑ Orangutan sample (6 videos, 382 frames): face found on 195 of 208 open/closed frames. Eye boxes sit right on clear frames, and open vs. closed is visible by eye (Bagus f150 vs. f257). But the setting is harder than for the chimps: **wire mesh in front of the face** (bars cross the eyes), reflections on the glass (the green stimulus screen sometimes covers the face, e.g. MajaNew_TestMobali18, where 12 of 30 closed frames have no face), darker faces (Maja). Bad crops come with low `eye_confidence`: ≥ 0.5 keeps 158 of 195 orangutan crops (chimps: 46 of 46) → use `min_eye_confidence` ≈ 0.5 in training and compare against 0
-- ☐ Compare per species in evaluation (orangutans expected worse); possibly one experiment trained on chimps only
+- ◐ Compare per species in evaluation (orangutans expected worse): code done (`metrics_by_species()`), run on the final model open; possibly one experiment trained on chimps only
 - ⏸ Some `not_visible` frames show a normal face with open eyes (e.g. Lazima_TestMobali10 f43). Ask researchers what exactly `0.2` means (head turned? gaze away from screen? eyes not judgeable?)
-- ◐ Face/eye crop: PrimateFace chosen (test above); eye region = eye landmarks + margin. Still to build into the pipeline
+- ☑ Face/eye crop: PrimateFace (test above); eye region = eye landmarks + margin; built into extraction and inference
 - ☑ Show why HSV object extraction fails (`05_report_figures.ipynb`, `src/data/hsv_extraction.py`, same steps and parameters as the lecturer's notebook): chimp: "dark" (V<70) mostly picks the dark door frame; the animal comes out as one body blob, no eyes. Orangutan: after blanking the black side bars (fc=0.13), the wire mesh cuts the animal into 7–18 regions; the largest is never the face, and saturation picks the green stimulus reflection. Figures `report/figures/hsv_*.jpg`; pipeline figures (frame → face → eye crop) `pipeline_*.jpg`
 - ◐ Contact sheets per class: report figures done (`contact_eyes.jpg`, `contact_faces.jpg`, train crops); still to do on the full data: skim and fix obvious label problems
-- ☐ Decide on a third class `not_visible` (face turned away / occluded), based on what the sample looks like
+- ☑ Third class `not_visible` (from `0.2` periods): decided and built (3-class head)
 
 ## Stage 3 – Frame classifier (graded core)
 
-- ◐ Training code ready (`train()` in `02_training.ipynb`, `src/model/`): timm backbone with ImageNet weights + new 3-class head (open / closed / not_visible), eye or face crops, augmentation (flip, small affine, brightness/contrast), inverse-frequency class weights, best epoch by **val macro-F1**, run outputs in `outputs/` + one row in `experiments/log.csv`. Smoke test on the 4 sample videos runs on `mps` (numbers meaningless with 19 training images)
+- ☑ Training code ready (`train()` in `02_training.ipynb`, `src/model/`): timm backbone with ImageNet weights + new 3-class head (open / closed / not_visible), eye or face crops, augmentation (flip, small affine, brightness/contrast), inverse-frequency class weights, best epoch by **val macro-F1**, run outputs in `outputs/` + one row in `experiments/log.csv`. Smoke test on the 4 sample videos runs on `mps` (numbers meaningless with 19 training images)
 - ☐ Baseline: one small pretrained network fine-tuned on the full data (`mobilenetv3_small_100`, eye crops)
 - ☐ Architecture comparison, one change at a time, ≥ 3 topologies (same crops, split, augmentation, evaluation; only the network/mode changes):
 
@@ -144,7 +145,7 @@ Chapters mapped to the grading grid (`docs/context/grading.md`):
 - ☐ Cross-species test: train on one species, test on the other
 - ☐ Small temporal model over per-frame features (1D conv / GRU over ~10 frames) instead of the hand-tuned rule
 - ☐ Confident-error review (top ~100 wrong predictions → label cleaning → retrain)
-- ☐ Prepare the pipeline for the full dataset (batch run over a whole drive, resumable)
+- ☐ Single `run_pipeline.py` at the repo root for long unattended runs on the home server (all steps are already resumable)
 
 ## Cut lines (drop in this order if time runs short)
 
@@ -166,5 +167,17 @@ Never cut: test split by video, confusion matrices train/test, ≥ 3 architectur
 
 ## Open points
 
-- Researchers: tolerance/error costs; may crops go to BFH servers?
-- GitHub: public (not created yet)
+- Researchers: tolerance/error costs; meaning of `0.2`; may crops go to BFH servers?
+
+## On arrival of the full data (checklist)
+
+State 19.12.: all code is built and smoke-tested on the sample; nothing else is waiting on code.
+
+1. Copy/mount the drive; point `VIDEOS` in `01_data.ipynb` at it explicitly
+2. The two fixes from stage 1: recursive `find_videos`, video ↔ export check (fps, frame count). Run the check, look at mismatches
+3. Extend the split (only grows) and run extraction (resumable); skim the contact sheets, fix obvious label problems
+4. Set `SMOKE = False` in all notebooks
+5. `02_training`: baseline LR sweep → `BEST_LR`; frozen sweep → `BEST_LR_FROZEN`; the five architecture runs; pick the model on val
+6. `03_evaluation` on val; `04_blinks` on val: check stride-5 boxes, tune `BlinkConfig`
+7. `06_demo` on one or two val videos for the researchers
+8. Test split once (`EVALUATE_TEST = True`, `04_blinks` with `SPLIT = "test"`), then write the results into the report

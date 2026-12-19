@@ -14,9 +14,9 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 
 **The working result matters more than the grade**, to both the student and the lecturer. The aim is a tool the researchers can actually use. Rough edges are fine: this is a semester project, not a thesis.
 
-## Data situation (as of 17.12.2026)
+## Data situation (as of 19.12.2026)
 
-- **First sample received** (now in `data/raw/`, 895 MB): 10 videos, the chimpanzee export + `.boris` project, and the orangutan export + `.boris` project. Chimps: 432 observations, 5 animals (Kume, Lazima, Obaye, Obuasi, Ponima), 573 blinks; 4 of the videos are annotated chimps. **Orangutans:** 193 observations, 2 animals (Bagus, Maja), 867 blinks, same ethogram; the 6 `Bagus_…`/`MajaNew_…` sample videos belong to them. Most videos arrive next week. Details: `docs/context/annotation-format.md`.
+- **First sample received** (now in `data/raw/`, 895 MB): 10 videos, the chimpanzee export + `.boris` project, and the orangutan export + `.boris` project. Chimps: 432 observations, 5 animals (Kume, Lazima, Obaye, Obuasi, Ponima), 573 blinks; 4 of the videos are annotated chimps. **Orangutans:** 193 observations, 2 animals (Bagus, Maja), 867 blinks, same ethogram; the 6 `Bagus_…`/`MajaNew_…` sample videos belong to them. The full set is expected around 21.12.; on arrival, follow the checklist at the end of `PLAN.md` (two small fixes first: recursive video search, video ↔ export check). Details: `docs/context/annotation-format.md`.
 - **The real ethogram differs from the old assumption:** `0.1` = blink, **`0.2` = eyes NOT VISIBLE** (not "eyes closed"), `0.3` = eyes closed (unused), `0.4` = stimulus on. 25 fps, 1920×1080.
 - Both species are loaded together: one `AnnotationSource` (export + `.boris` + species) per species in `01_data.ipynb`. Orangutans sit behind wire mesh + glass (bars across the eyes, stimulus reflections), so their crops are harder than the chimps'.
 - Setup: the chimp drinks from a juice tube behind glass while watching a stimulus; face mostly frontal, both eyes ≈ 300 px wide at full resolution. The pale eyelid contrasts with the dark eye, so closed eyes are visible. Hard case: looking down vs. eyes closed.
@@ -50,7 +50,7 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
   - `giraffenpuzzle-training.ipynb` (and the `-mit-und-ohne-baumstruktur` variant): Keras training. Use its `make_model()` as the "course baseline" architecture in the comparison. Do **not** reuse its random stratified split (we split by individual/video), and question its `RandomRotation(0.5)` augmentation for faces.
   - `giraffenpuzzle-objektextraktion.ipynb`: HSV threshold + morphology extraction. Only needed to show on 1–2 gorilla frames that it fails (grading requirement when skipping extraction). Its helper module comes from the Kaggle dataset `toedtlifhsg/object-extraction`, which is not downloaded.
 - `report/`: LaTeX report (memoir layout taken over from the master thesis, `../bfh-math/vorstudie/latex`). Build with `latexmk` inside `report/`.
-- `notebooks/`: **the way the pipeline is run** (`01_data`, `02_training`, `03_evaluation` frame level, `04_blinks` whole videos → blinks, `05_report_figures` → `report/figures/` (JPEG, in git); `06_demo` planned). Thin drivers over `src/`; each has one configuration cell where every setting is written out.
+- `notebooks/`: **the way the pipeline is run** (`01_data`, `02_training`, `03_evaluation` frame level, `04_blinks` whole videos → blinks, `05_report_figures` → `report/figures/` (JPEG, in git); `06_demo` demo videos for the researchers, H.264 via the ffmpeg bundled in `imageio-ffmpeg`). Thin drivers over `src/`; each has one configuration cell where every setting is written out.
 - `src/`: all pipeline code (no CLI). `tests/`: pytest.
 - `data/raw/videos/`, `data/raw/annotations/`: the research videos, BORIS exports and `.boris` projects (gitignored). Everything derived (split, frame list, crops) also lives under `data/`.
 - `experiments/log.csv`: one row per training run (config + metrics).
@@ -76,4 +76,6 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 - **Split by video (or individual), never by random frames.** Neighbouring frames are near-duplicates → leakage. The test videos are fixed before looking at results and never used for tuning.
 - Change **one thing at a time** in experiments and log every run.
 - Never report the loss as a metric.
-- **No data in git:** videos, frames, crops, BORIS exports, model weights all stay out.
+- **No data in git:** videos, frames, crops, BORIS exports, model weights, demo videos all stay out. Report figures made from video frames (`report/figures/`) are allowed.
+- **Commit messages:** Conventional Commits (`feat(scope): …`, `fix: …`, `docs: …`), never a `Co-Authored-By` or other AI attribution line.
+- **All pipeline code is built and smoke-tested** (`SMOKE = True` in every notebook, outputs under `outputs/smoke/`). Smoke numbers are meaningless.
