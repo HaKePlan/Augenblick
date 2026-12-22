@@ -173,11 +173,14 @@ Never cut: test split by video, confusion matrices train/test, ≥ 3 architectur
 
 State 19.12.: all code is built and smoke-tested on the sample; nothing else is waiting on code.
 
-1. Copy/mount the drive; point `VIDEOS` in `01_data.ipynb` at it explicitly
-2. The two fixes from stage 1: recursive `find_videos`, video ↔ export check (fps, frame count). Run the check, look at mismatches
+1. ☑ Copied 22.12. to `data/raw/` (all 795 videos flat in `videos/`, 37.5 GB; SHA-256 of every file checked against the drive). `VIDEOS = VIDEO_DIR` stays as it is
+   - Chimps 432 videos / 573 blinks, orangutans 193 / 867, **gorillas 170 / 487 (new; Makala, Mobali)**; chimp and orangutan annotations are unchanged from the sample
+   - ☑ `Obuasi_MakalaH2-4_27.01.21_Cam(Ponima).mp4` shows **Obuasi** (confirmed 22.12.), so it belongs to observation `Obuasi_MakalaH2-4`. Its file name differs from the one in the `.boris` project, so it is mapped by `VIDEO_ALIASES` in `src/shared/config.py`; all 625 chimp and orangutan videos now match
+   - ☑ Gorillas (decided 22.12.): not used for training; final test on an unseen species. ☐ Still needs `gorilla` in `AnnotationSource.species` / `Species`
+2. ☑ Video check done as a one-off, read-only script on 22.12. (not in `src/`): all 795 videos open, all 25.0 fps and 1920×1080 by container metadata, durations equal the `.boris` media lengths, all time offsets 0; 458,431 frames ≈ 5.1 h. 794 of 795 matched an observation directly; the Obuasi file above needed the alias. Recursive `find_videos` is not needed (the folder is flat)
 3. Extend the split (only grows) and run extraction (resumable); skim the contact sheets, fix obvious label problems
-4. Set `SMOKE = False` in all notebooks
-5. `02_training`: baseline LR sweep → `BEST_LR`; frozen sweep → `BEST_LR_FROZEN`; the five architecture runs; pick the model on val
+4. ☑ `SMOKE = False` in all notebooks
+5. `02_training`: baseline and frozen LR sweeps (best values are picked automatically); the five architecture runs; pick the model on val
 6. `03_evaluation` on val; `04_blinks` on val: check stride-5 boxes, tune `BlinkConfig`
 7. `06_demo` on one or two val videos for the researchers
 8. Test split once (`EVALUATE_TEST = True`, `04_blinks` with `SPLIT = "test"`), then write the results into the report

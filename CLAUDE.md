@@ -14,8 +14,9 @@ Researchers of the University of Neuchâtel study blinking in **orangutans and c
 
 **The working result matters more than the grade**, to both the student and the lecturer. The aim is a tool the researchers can actually use. Rough edges are fine: this is a semester project, not a thesis.
 
-## Data situation (as of 19.12.2026)
+## Data situation (as of 22.12.2026)
 
+- **Full data is here** (copied and checksum-verified 22.12.): 795 videos, 37.5 GB, flat in `data/raw/videos/`: 432 chimp, 193 orangutan and 170 **gorilla** (Makala, Mobali; 487 blinks, same codes, not yet supported in `src/`; decided: not used for training, kept as a final test on an unseen species). One chimp file (`Obuasi_MakalaH2-4_…(Ponima).mp4`) has a different file name than in its annotation; it shows Obuasi (confirmed) and is matched via `VIDEO_ALIASES` in `src/shared/config.py`. The source drive is read-only for us: never write to it. The bullets below describe the earlier sample.
 - **First sample received** (now in `data/raw/`, 895 MB): 10 videos, the chimpanzee export + `.boris` project, and the orangutan export + `.boris` project. Chimps: 432 observations, 5 animals (Kume, Lazima, Obaye, Obuasi, Ponima), 573 blinks; 4 of the videos are annotated chimps. **Orangutans:** 193 observations, 2 animals (Bagus, Maja), 867 blinks, same ethogram; the 6 `Bagus_…`/`MajaNew_…` sample videos belong to them. The full set is expected around 21.12.; on arrival, follow the checklist at the end of `PLAN.md` (two small fixes first: recursive video search, video ↔ export check). Details: `docs/context/annotation-format.md`.
 - **The real ethogram differs from the old assumption:** `0.1` = blink, **`0.2` = eyes NOT VISIBLE** (not "eyes closed"), `0.3` = eyes closed (unused), `0.4` = stimulus on. 25 fps, 1920×1080.
 - Both species are loaded together: one `AnnotationSource` (export + `.boris` + species) per species in `01_data.ipynb`. Orangutans sit behind wire mesh + glass (bars across the eyes, stimulus reflections), so their crops are harder than the chimps'.
