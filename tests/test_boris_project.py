@@ -69,3 +69,13 @@ def test_match_videos(project, video_dir):
     }
     assert [p.split("/")[-1] for p in report.unmatched_files] == ["Bagus_MobaliH1-7_07.12.2021_Cam.mp4"]
     assert report.missing_files == ("Empty", "Kume_MobaliH1-1")
+
+
+def test_match_videos_uses_aliases_for_renamed_files(tmp_path):
+    video = tmp_path / "Obuasi_X_27.01.21_Cam(Ponima).mp4"
+    media_map = {"Obuasi_X": ["Obuasi_X_27.01.21_Cam.mp4"]}
+    assert match_videos([video], media_map, aliases={}).missing_files == ("Obuasi_X",)
+
+    report = match_videos([video], media_map, aliases={video.name: "Obuasi_X_27.01.21_Cam.mp4"})
+    assert [(m.video_id, m.path) for m in report.matched] == [("Obuasi_X", str(video))]
+    assert report.unmatched_files == report.missing_files == ()

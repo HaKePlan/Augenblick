@@ -13,10 +13,10 @@ not, so we match on the file basename, case-insensitively. Only media player
 """
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path, PureWindowsPath
 
-from src.shared import VideoMatch, VideoMatchReport
+from src.shared import VIDEO_ALIASES, VideoMatch, VideoMatchReport
 
 VIDEO_SUFFIXES = (".mp4", ".mov", ".avi", ".mkv", ".mts")
 
@@ -45,9 +45,15 @@ def find_videos(video_dir: Path) -> list[Path]:
 
 
 def match_videos(
-    videos: Iterable[Path], media_map: dict[str, list[str]]
+    videos: Iterable[Path],
+    media_map: dict[str, list[str]],
+    aliases: Mapping[str, str] = VIDEO_ALIASES,
 ) -> VideoMatchReport:
-    """Link each video file to the observation that references its basename."""
+    """Link each video file to the observation that references its basename.
+
+    aliases: name on disk → name in the .boris project, for known renamed files.
+    """
+    project_name = {disk.lower(): name.lower() for disk, name in aliases.items()}
     by_name: dict[str, str] = {}
     for obs_id, names in media_map.items():
         for name in names:
@@ -57,8 +63,9 @@ def match_videos(
     unmatched: list[str] = []
     found_names: set[str] = set()
     for video in sorted(videos):
-        found_names.add(video.name.lower())
-        obs_id = by_name.get(video.name.lower())
+        name = project_name.get(video.name.lower(), video.name.lower())
+        found_names.add(name)
+        obs_id = by_name.get(name)
         if obs_id is None:
             unmatched.append(str(video))
         else:

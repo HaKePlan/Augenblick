@@ -47,6 +47,12 @@ SCORES_DIR = ROOT / "outputs" / "scores"       # per-frame class probabilities p
 BLINKS_DIR = ROOT / "outputs" / "blinks"       # detected blink timestamps (CSV) per model + video
 DEMO_DIR = ROOT / "outputs" / "demo"           # demo videos for the researchers; gitignored
 
+# Video files whose name differs from the one in the .boris project:
+# name on disk → name in the project. Checked by eye (22.12.2026): the video shows Obuasi.
+VIDEO_ALIASES = {
+    "Obuasi_MakalaH2-4_27.01.21_Cam(Ponima).mp4": "Obuasi_MakalaH2-4_27.01.21_Cam.mp4",
+}
+
 
 class _Settings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
